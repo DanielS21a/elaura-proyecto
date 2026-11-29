@@ -54,3 +54,77 @@ class RegistrarPersonalForm(forms.Form):
             nombre=cleaned['nombre'],
             rol=cleaned['rol'],
         )
+
+
+class EditarPersonalForm(forms.ModelForm):
+    # Se declara explícito para que RadioSelect no incluya la opción vacía "---------".
+    rol = forms.ChoiceField(
+        label='Rol',
+        choices=Usuario.Rol.choices,
+        widget=forms.RadioSelect,
+    )
+    password = forms.CharField(
+        label='Nueva contraseña (opcional)',
+        required=False,
+        widget=forms.PasswordInput,
+    )
+
+    class Meta:
+        model = Usuario
+        fields = ['nombre', 'username', 'rol']
+        labels = {
+            'nombre': 'Nombre completo',
+            'username': 'Nombre de usuario',
+        }
+
+    def clean_username(self):
+        username = self.cleaned_data['username'].strip()
+        duplicado = (
+            Usuario.objects.filter(username__iexact=username)
+            .exclude(pk=self.instance.pk)
+            .exists()
+        )
+        if duplicado:
+            raise forms.ValidationError('Ya existe un usuario con ese nombre de usuario.')
+        return username
+
+    def clean(self):
+        cleaned_data = super().clean()
+
+        password = cleaned_data.get('password')
+        if password:
+            # Usuario temporal con los datos actualizados (sin guardar).
+            usuario_temporal = Usuario(
+                username=cleaned_data.get('username', self.instance.username),
+                nombre=cleaned_data.get('nombre', self.instance.nombre),
+            )
+            try:
+                validate_password(password, user=usuario_temporal)
+            except forms.ValidationError as error:
+                self.add_error('password', error)
+
+        # Regla del último gerente: no se puede degradar al único gerente activo.
+        # self.instance conserva aún el rol original (se actualiza después de clean()).
+        nuevo_rol = cleaned_data.get('rol')
+        if (
+            self.instance.rol == Usuario.Rol.GERENTE
+            and nuevo_rol == Usuario.Rol.RECEPCIONISTA
+        ):
+            gerentes_activos = Usuario.objects.filter(
+                rol=Usuario.Rol.GERENTE, is_active=True
+            ).count()
+            if gerentes_activos <= 1:
+                self.add_error(
+                    'rol',
+                    'No se puede degradar al último gerente activo del sistema.',
+                )
+        return cleaned_data
+
+    def save(self, commit=True):
+        usuario = super().save(commit=False)
+        password = self.cleaned_data.get('password')
+        if password:
+            usuario.set_password(password)
+        if commit:
+            usuario.save()
+        return usuario
