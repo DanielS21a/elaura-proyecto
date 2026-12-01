@@ -1,0 +1,90 @@
+{% extends 'base.html' %}
+{% block titulo %}Hospedaje N° {{ hospedaje.pk }}{% endblock %}
+{% block contenido %}
+<header class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+  <div>
+    <h1 class="mb-1">Hospedaje N° {{ hospedaje.pk }}</h1>
+    <p class="text-secondary mb-0">
+      Responsable: <strong>{{ hospedaje.responsable.pasajero.nombre }}</strong>
+      ({{ hospedaje.responsable.pasajero.rut }})
+    </p>
+  </div>
+  <span class="badge fs-6 {% if hospedaje.estado == 'ACTIVA' %}text-bg-success{% elif hospedaje.estado == 'FINALIZADA' %}text-bg-secondary{% else %}text-bg-danger{% endif %}">
+    {{ hospedaje.get_estado_display }}
+  </span>
+</header>
+
+<div class="panel mb-4">
+  <div class="row g-3 align-items-center">
+    <div class="col-sm-3">
+      <small class="text-secondary d-block">Días de estadía</small>
+      <strong class="fs-5">{{ hospedaje.dias_estadia }} día{{ hospedaje.dias_estadia|pluralize }}</strong>
+    </div>
+    <div class="col-sm-3">
+      <small class="text-secondary d-block">Ingreso</small>
+      <strong>{{ hospedaje.fecha_ingreso|date:"d/m/Y H:i" }}</strong>
+    </div>
+    <div class="col-sm-3">
+      <small class="text-secondary d-block">Salida</small>
+      <strong>{{ hospedaje.fecha_salida|date:"d/m/Y H:i" }}</strong>
+    </div>
+    <div class="col-sm-3 text-sm-end">
+      <small class="text-secondary d-block">Costo total</small>
+      <strong class="fs-3 text-primary">{{ costo_formateado }}</strong>
+    </div>
+  </div>
+</div>
+
+<div class="panel mb-4">
+  <h2 class="h5 mb-3">Habitaciones y pasajeros</h2>
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Habitación</th>
+          <th>Capacidad</th>
+          <th>Orientación</th>
+          <th>Pasajeros asignados</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for detalle in detalles %}
+          <tr>
+            <td><strong>N° {{ detalle.habitacion.numero }}</strong></td>
+            <td>{{ detalle.habitacion.capacidad }} pasajero{{ detalle.habitacion.capacidad|pluralize }}</td>
+            <td>{{ detalle.habitacion.get_orientacion_display }}</td>
+            <td>
+              <ul class="list-unstyled mb-0">
+                {% for pasajero in detalle.pasajeros.all %}
+                  <li>
+                    {{ pasajero.nombre }}
+                    <small class="text-secondary">({{ pasajero.rut }})</small>
+                    {% if pasajero.rut == hospedaje.responsable.pasajero_id %}
+                      <span class="badge text-bg-info">Responsable</span>
+                    {% endif %}
+                  </li>
+                {% endfor %}
+              </ul>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="panel">
+  <h2 class="h5 mb-3">Acciones del hospedaje</h2>
+  <div class="d-flex flex-wrap gap-2">
+    <button type="button" class="btn btn-outline-primary" disabled>
+      <i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i>Consentimientos (Próximamente)
+    </button>
+    <button type="button" class="btn btn-success" disabled>
+      <i class="bi bi-cash-coin me-1" aria-hidden="true"></i>Pagar y Check-in (Próximamente)
+    </button>
+    <button type="button" class="btn btn-outline-danger" disabled>
+      <i class="bi bi-x-circle me-1" aria-hidden="true"></i>Anular hospedaje (Próximamente)
+    </button>
+  </div>
+</div>
+{% endblock %}

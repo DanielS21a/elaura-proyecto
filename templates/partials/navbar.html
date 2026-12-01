@@ -19,7 +19,11 @@
             {% endif %}
           </ul>
         </li>
+        {% if user.is_authenticated and user.rol == 'RECEPCIONISTA' or user.is_authenticated and user.es_gerente %}
+        <li class="nav-item"><a class="nav-link{% if app == 'hospedaje' %} active{% endif %}" href="{% url 'hospedaje:registrar' %}">Registrar Hospedaje</a></li>
+        {% else %}
         <li class="nav-item"><a class="nav-link" href="#" data-pendiente="Hospedajes">Hospedajes</a></li>
+        {% endif %}
         <li class="nav-item"><a class="nav-link" href="#" data-pendiente="Pasajeros">Pasajeros</a></li>
         <li class="nav-item"><a class="nav-link" href="#" data-pendiente="Pagos">Pagos</a></li>
         {% if user.es_gerente %}

@@ -8,5 +8,6 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('', HomeView.as_view(), name='inicio'),
     path('habitaciones/', include('habitaciones.urls')),
+    path('hospedaje/', include('hospedaje.urls')),
     path('usuarios/', include('usuarios.urls')),
 ]

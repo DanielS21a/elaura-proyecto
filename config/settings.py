@@ -46,7 +46,14 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'usuarios',
     'habitaciones',
+    'consentimiento',
+    'pasajeros',
+    'pagos',
+    'hospedaje',
 ]
+
+# Tarifa por pasajero y día (CLP, entero)
+TARIFA_POR_PASAJERO_DIA = 20000
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
