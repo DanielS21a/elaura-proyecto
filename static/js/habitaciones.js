@@ -24,3 +24,14 @@ if (filtros) {
   filtros.addEventListener('input', filtrar);
   filtros.addEventListener('submit', (evento) => evento.preventDefault());
 }
+
+// Completa el diálogo de confirmación con la habitación que se va a eliminar.
+const confirmarEliminar = document.getElementById('confirmar-eliminar');
+
+if (confirmarEliminar) {
+  confirmarEliminar.addEventListener('show.bs.modal', (evento) => {
+    const boton = evento.relatedTarget;
+    confirmarEliminar.querySelector('form').action = boton.dataset.url;
+    confirmarEliminar.querySelector('[data-numero]').textContent = boton.dataset.numero;
+  });
+}

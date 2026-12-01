@@ -7,8 +7,15 @@ class NumeroDuplicadoError(Exception):
     """Ya existe una habitación no eliminada con el mismo número (RN15)."""
 
 
-def numero_en_uso(numero):
-    return Habitacion.objects.filter(numero=numero, eliminada=False).exists()
+class HabitacionOcupadaError(Exception):
+    """La operación no se permite mientras la habitación está ocupada (RN14)."""
+
+
+def numero_en_uso(numero, excluir_pk=None):
+    habitaciones = Habitacion.objects.filter(numero=numero, eliminada=False)
+    if excluir_pk is not None:
+        habitaciones = habitaciones.exclude(pk=excluir_pk)
+    return habitaciones.exists()
 
 
 def listar_habitaciones():
@@ -32,3 +39,43 @@ def registrar_habitacion(gerente, numero, capacidad, orientacion):
         if numero_en_uso(numero):
             raise NumeroDuplicadoError from exc
         raise
+
+
+def modificar_habitacion(pk, numero, capacidad, orientacion):
+    """Actualiza los datos de una habitación no eliminada (RF02).
+
+    No permite cambiar la capacidad de una habitación ocupada, porque sus
+    pasajeros se asignaron según la capacidad vigente (RN03).
+    """
+    try:
+        with transaction.atomic():
+            habitacion = Habitacion.objects.select_for_update().get(
+                pk=pk, eliminada=False
+            )
+            if numero_en_uso(numero, excluir_pk=pk):
+                raise NumeroDuplicadoError
+            if not habitacion.esta_vacante() and capacidad != habitacion.capacidad:
+                raise HabitacionOcupadaError
+            habitacion.numero = numero
+            habitacion.capacidad = capacidad
+            habitacion.orientacion = orientacion
+            habitacion.save(update_fields=['numero', 'capacidad', 'orientacion'])
+            return habitacion
+    except IntegrityError as exc:
+        if numero_en_uso(numero, excluir_pk=pk):
+            raise NumeroDuplicadoError from exc
+        raise
+
+
+def eliminar_habitacion(pk):
+    """Marca la habitación como eliminada para conservar su historial (RF03, RN12).
+
+    Una habitación ocupada no se puede eliminar.
+    """
+    with transaction.atomic():
+        habitacion = Habitacion.objects.select_for_update().get(pk=pk, eliminada=False)
+        if not habitacion.esta_vacante():
+            raise HabitacionOcupadaError
+        habitacion.eliminada = True
+        habitacion.save(update_fields=['eliminada'])
+        return habitacion
