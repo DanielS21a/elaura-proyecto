@@ -65,10 +65,12 @@ h1 { font-size: clamp(1.9rem, 4vw, 2.6rem); }
 .ficha-parque { --vista: #4a7a45; --vista-fin: #345c35; }
 .ficha-cerro { --vista: #9a6440; --vista-fin: #74482d; }
 
-.ficha { height: 100%; overflow: hidden; background: #fff; border: 1px solid var(--aura-linea); border-radius: .75rem; }
+.ficha { display: flex; flex-direction: column; height: 100%; overflow: hidden; background: #fff; border: 1px solid var(--aura-linea); border-radius: .75rem; }
 .ficha-vista { display: flex; align-items: center; gap: .6rem; padding: .7rem 1.25rem; color: #fff; font-weight: 500; background: linear-gradient(120deg, var(--vista), var(--vista-fin)); }
 .ficha-vista .bi { font-size: 1.3rem; }
 .ficha-cuerpo { padding: 1rem 1.25rem 1.25rem; }
+.ficha-cuerpo { flex-grow: 1; }
+.ficha-acciones { display: flex; gap: .5rem; padding: .75rem 1.25rem; border-top: 1px solid var(--aura-linea); }
 .ficha h2 { font-size: 2rem; font-weight: 600; overflow-wrap: anywhere; }
 .estado { padding: .2rem .7rem; border-radius: 1rem; font-size: .85rem; font-weight: 600; }
 .estado-vacante { color: #175c3d; background: #dcf1e6; }

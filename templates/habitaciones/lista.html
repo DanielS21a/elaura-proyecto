@@ -56,11 +56,42 @@
         </div>
         <p class="mb-0 text-secondary"><i class="bi bi-people" aria-hidden="true"></i> {{ habitacion.capacidad }} pasajero{{ habitacion.capacidad|pluralize }}</p>
       </div>
+      {% if user.es_gerente %}
+      <div class="ficha-acciones">
+        <a class="btn btn-sm btn-outline-primary" href="{% url 'habitaciones:editar' habitacion.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i> Editar<span class="visually-hidden"> habitación {{ habitacion.numero|stringformat:'d' }}</span></a>
+        {% if habitacion.esta_vacante %}
+        <button class="btn btn-sm btn-outline-danger" type="button" data-bs-toggle="modal" data-bs-target="#confirmar-eliminar" data-url="{% url 'habitaciones:eliminar' habitacion.pk %}" data-numero="{{ habitacion.numero|stringformat:'d' }}"><i class="bi bi-trash" aria-hidden="true"></i> Eliminar<span class="visually-hidden"> habitación {{ habitacion.numero|stringformat:'d' }}</span></button>
+        {% else %}
+        <span class="d-inline-block" tabindex="0" title="No se puede eliminar una habitación ocupada"><button class="btn btn-sm btn-outline-danger" type="button" disabled><i class="bi bi-trash" aria-hidden="true"></i> Eliminar</button></span>
+        {% endif %}
+      </div>
+      {% endif %}
     </article>
   </li>
   {% endfor %}
 </ul>
 <p class="vacio" id="sin-resultados" role="status" hidden>Ninguna habitación coincide con los filtros.</p>
+
+{% if user.es_gerente %}
+<div class="modal fade" id="confirmar-eliminar" tabindex="-1" aria-labelledby="confirmar-eliminar-titulo" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" method="post">
+      {% csrf_token %}
+      <div class="modal-header">
+        <h2 class="modal-title fs-5" id="confirmar-eliminar-titulo">Eliminar habitación <span data-numero></span></h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <p class="mb-0">La habitación dejará de aparecer en el listado y no se podrá asignar a nuevos hospedajes. Su historial se conserva.</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-link" data-bs-dismiss="modal">Cancelar</button>
+        <button type="submit" class="btn btn-danger">Eliminar habitación</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
 {% else %}
 <div class="vacio">
   <i class="bi bi-door-closed" aria-hidden="true"></i>

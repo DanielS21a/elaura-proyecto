@@ -1,7 +1,9 @@
 from django.conf import settings
-from django.core.validators import MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
+
+CAPACIDAD_MAXIMA = 5
 
 
 class Habitacion(models.Model):
@@ -17,7 +19,8 @@ class Habitacion(models.Model):
 
     numero = models.PositiveIntegerField('número', validators=[MinValueValidator(1)])
     capacidad = models.PositiveSmallIntegerField(
-        'capacidad', validators=[MinValueValidator(1)]
+        'capacidad',
+        validators=[MinValueValidator(1), MaxValueValidator(CAPACIDAD_MAXIMA)],
     )
     orientacion = models.CharField('orientación', max_length=10, choices=Orientacion.choices)
     estado = models.CharField(
@@ -45,6 +48,10 @@ class Habitacion(models.Model):
             ),
             models.CheckConstraint(
                 condition=Q(capacidad__gte=1), name='habitacion_capacidad_min'
+            ),
+            models.CheckConstraint(
+                condition=Q(capacidad__lte=CAPACIDAD_MAXIMA),
+                name='habitacion_capacidad_max',
             ),
         ]
         indexes = [models.Index(fields=['estado', 'capacidad'])]

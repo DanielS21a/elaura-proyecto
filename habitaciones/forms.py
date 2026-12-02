@@ -1,6 +1,6 @@
 from django import forms
 
-from .models import Habitacion
+from .models import CAPACIDAD_MAXIMA, Habitacion
 
 
 class HabitacionForm(forms.ModelForm):
@@ -31,6 +31,7 @@ class HabitacionForm(forms.ModelForm):
             'capacidad': {
                 'required': 'Ingresa la capacidad de la habitación.',
                 'min_value': 'La capacidad debe ser de al menos 1 pasajero.',
+                'max_value': f'La capacidad no puede superar los {CAPACIDAD_MAXIMA} pasajeros.',
             },
         }
 
@@ -40,3 +41,4 @@ class HabitacionForm(forms.ModelForm):
             self.fields[nombre].widget.attrs.update(
                 {'class': 'form-control form-control-lg', 'min': 1}
             )
+        self.fields['capacidad'].widget.attrs['max'] = CAPACIDAD_MAXIMA
