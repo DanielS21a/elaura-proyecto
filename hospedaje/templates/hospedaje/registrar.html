@@ -1,0 +1,204 @@
+{% extends 'base.html' %}
+{% block titulo %}Registrar hospedaje{% endblock %}
+{% block contenido %}
+<nav aria-label="Ruta de navegación">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'inicio' %}">Inicio</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Registrar hospedaje</li>
+  </ol>
+</nav>
+
+<div class="formulario">
+  <h1 class="mb-1">Registrar hospedaje</h1>
+  <p class="text-secondary mb-4">
+    {% if paso == 1 %}
+      Paso 1 de 2: ingresa la cantidad de pasajeros y los días de estadía para proponer habitaciones.
+    {% else %}
+      Paso 2 de 2: revisa las habitaciones vacantes, ingresa los pasajeros y elige al responsable.
+    {% endif %}
+  </p>
+
+  {% if error %}
+    <div class="alert alert-danger" role="alert">{{ error }}</div>
+  {% endif %}
+
+  {% if paso == 1 %}
+    <form method="post" class="panel" novalidate>
+      {% csrf_token %}
+      <input type="hidden" name="paso" value="1">
+      {% for err in form.non_field_errors %}
+        <div class="alert alert-danger" role="alert">{{ err }}</div>
+      {% endfor %}
+
+      <div class="row g-4">
+        <div class="col-sm-6">
+          <label class="form-label" for="{{ form.cantidad_pasajeros.id_for_label }}">Cantidad de pasajeros</label>
+          {{ form.cantidad_pasajeros }}
+          {% for err in form.cantidad_pasajeros.errors %}
+            <div class="invalid-feedback d-block">{{ err }}</div>
+          {% endfor %}
+        </div>
+        <div class="col-sm-6">
+          <label class="form-label" for="{{ form.dias_estadia.id_for_label }}">Días de estadía</label>
+          {{ form.dias_estadia }}
+          {% for err in form.dias_estadia.errors %}
+            <div class="invalid-feedback d-block">{{ err }}</div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="d-flex flex-wrap gap-2 mt-4 pt-4 border-top">
+        <button class="btn btn-primary" type="submit">
+          <i class="bi bi-search me-1" aria-hidden="true"></i>Proponer habitaciones
+        </button>
+        <a class="btn btn-link ms-sm-auto" href="{% url 'inicio' %}">Cancelar</a>
+      </div>
+    </form>
+
+  {% else %}
+    <div class="panel mb-4">
+      <div class="row text-center text-sm-start g-3 align-items-center">
+        <div class="col-sm-4">
+          <small class="text-secondary d-block">Pasajeros</small>
+          <strong class="fs-5">{{ cantidad_pasajeros }}</strong>
+        </div>
+        <div class="col-sm-4">
+          <small class="text-secondary d-block">Días de estadía</small>
+          <strong class="fs-5">{{ dias_estadia }}</strong>
+        </div>
+        <div class="col-sm-4">
+          <small class="text-secondary d-block">Costo total estimado</small>
+          <strong class="fs-4 text-primary">{{ costo_estimado }}</strong>
+        </div>
+      </div>
+    </div>
+
+    <form method="post" class="panel" novalidate>
+      {% csrf_token %}
+      <input type="hidden" name="paso" value="2">
+      <input type="hidden" name="cantidad_pasajeros" value="{{ cantidad_pasajeros }}">
+      <input type="hidden" name="dias_estadia" value="{{ dias_estadia }}">
+
+      <h2 class="h5 mb-3">1. Habitaciones vacantes</h2>
+      <p class="text-secondary small mb-3">
+        Listado informativo de habitaciones vacantes disponibles (las marcadas como <em>Propuesta</em> corresponden a la sugerencia automática).
+      </p>
+      <div class="row g-2 mb-4">
+        {% for habitacion in habitaciones_vacantes %}
+          <div class="col-sm-6 col-md-4">
+            <div class="border rounded p-3 {% if habitacion.id in ids_propuestas %}border-primary bg-light{% endif %}">
+              <div class="d-flex justify-content-between align-items-start gap-2">
+                <strong>Habitación {{ habitacion.numero }}</strong>
+                {% if habitacion.id in ids_propuestas %}
+                  <span class="badge text-bg-primary">Propuesta</span>
+                {% endif %}
+              </div>
+              <small class="text-secondary">
+                Capacidad: {{ habitacion.capacidad }} · {{ habitacion.get_orientacion_display }}
+              </small>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+
+      <h2 class="h5 mb-3">2. Datos de los pasajeros y responsable</h2>
+      <div class="table-responsive">
+        <table class="table align-middle">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>RUT</th>
+              <th>Nombre completo</th>
+              <th>Habitación</th>
+              <th class="text-center">Responsable</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for fila in filas_pasajeros %}
+              <tr>
+                <td>{{ fila.numero }}</td>
+                <td>
+                  <input
+                    type="text"
+                    class="form-control campo-rut"
+                    name="rut_{{ fila.indice }}"
+                    value="{{ fila.rut }}"
+                    placeholder="Ej.: 12345678-9"
+                    maxlength="12"
+                    data-indice="{{ fila.indice }}"
+                    required
+                  >
+                </td>
+                <td>
+                  <input
+                    type="text"
+                    class="form-control"
+                    name="nombre_{{ fila.indice }}"
+                    id="nombre_{{ fila.indice }}"
+                    value="{{ fila.nombre }}"
+                    placeholder="Ej.: Ana Pérez"
+                    maxlength="120"
+                    required
+                  >
+                </td>
+                <td>
+                  <select class="form-select" name="habitacion_{{ fila.indice }}">
+                    <option value="">Seleccionar...</option>
+                    {% for habitacion in habitaciones_vacantes %}
+                      <option value="{{ habitacion.id }}" {% if fila.habitacion_id == habitacion.id %}selected{% endif %}>
+                        Hab. {{ habitacion.numero }} (cap. {{ habitacion.capacidad }})
+                      </option>
+                    {% endfor %}
+                  </select>
+                </td>
+                <td class="text-center">
+                  <input
+                    class="form-check-input"
+                    type="radio"
+                    name="responsable"
+                    value="{{ fila.indice }}"
+                    aria-label="Seleccionar pasajero {{ fila.numero }} como responsable"
+                    {% if fila.indice == responsable_indice %}checked{% endif %}
+                  >
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="d-flex flex-wrap gap-2 mt-4 pt-4 border-top">
+        <button class="btn btn-primary" type="submit">
+          <i class="bi bi-check-lg me-1" aria-hidden="true"></i>Confirmar hospedaje
+        </button>
+        <a class="btn btn-outline-secondary" href="">Volver al paso 1</a>
+      </div>
+    </form>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.querySelectorAll('.campo-rut').forEach(function (input) {
+  input.addEventListener('blur', function () {
+    const rut = input.value.trim();
+    if (!rut) return;
+    const indice = input.dataset.indice;
+    const campoNombre = document.getElementById('nombre_' + indice);
+
+    fetch("{% url 'hospedaje:buscar_pasajero' %}?rut=" + encodeURIComponent(rut))
+      .then(function (resp) { return resp.ok ? resp.json() : null; })
+      .then(function (data) {
+        if (data && data.encontrado && campoNombre && !campoNombre.value.trim()) {
+          campoNombre.value = data.nombre;
+        }
+        if (data && data.rut) {
+          input.value = data.rut;
+        }
+      })
+      .catch(function () {});
+  });
+});
+</script>
+{% endblock %}

@@ -19,5 +19,9 @@ class GerenteRequeridoMixin(RolRequeridoMixin):
     roles_permitidos = (Usuario.Rol.GERENTE,)
 
 
+class RecepcionistaRequeridoMixin(RolRequeridoMixin):
+    roles_permitidos = (Usuario.Rol.RECEPCIONISTA,)
+
+
 class PersonalRequeridoMixin(RolRequeridoMixin):
     roles_permitidos = (Usuario.Rol.GERENTE, Usuario.Rol.RECEPCIONISTA)
