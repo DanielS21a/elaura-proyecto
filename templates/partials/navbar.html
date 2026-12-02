@@ -24,7 +24,7 @@
         {% else %}
         <li class="nav-item"><a class="nav-link" href="#" data-pendiente="Hospedajes">Hospedajes</a></li>
         {% endif %}
-        <li class="nav-item"><a class="nav-link" href="#" data-pendiente="Pasajeros">Pasajeros</a></li>
+        <li class="nav-item"><a class="nav-link{% if app == 'pasajeros' %} active{% endif %}" href="{% url 'pasajeros:lista' %}">Pasajeros</a></li>
         <li class="nav-item"><a class="nav-link" href="#" data-pendiente="Pagos">Pagos</a></li>
         {% if user.es_gerente %}
         <li class="nav-item"><a class="nav-link{% if request.resolver_match.url_name == 'lista_usuarios' or request.resolver_match.url_name == 'registrar_personal' or request.resolver_match.url_name == 'editar_personal' %} active{% endif %}" href="{% url 'lista_usuarios' %}">Usuarios</a></li>

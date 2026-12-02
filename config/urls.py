@@ -10,4 +10,5 @@ urlpatterns = [
     path('habitaciones/', include('habitaciones.urls')),
     path('hospedaje/', include('hospedaje.urls')),
     path('usuarios/', include('usuarios.urls')),
+    path("pasajeros/", include("pasajeros.urls")),
 ]

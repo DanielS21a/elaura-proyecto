@@ -1,0 +1,57 @@
+{# pasajeros/templates/pasajeros/lista.html #}
+{% extends 'base.html' %}
+{% block titulo %}Pasajeros hospedados{% endblock %}
+{% block contenido %}
+<h1 class="mb-1">Pasajeros hospedados</h1>
+<p class="text-secondary mb-4">Pasajeros con check-in realizado y sin check-out.</p>
+
+<section class="panel" aria-labelledby="titulo-tabla">
+  <h2 id="titulo-tabla" class="visually-hidden">Listado de pasajeros hospedados</h2>
+
+  <form method="get" class="row g-2 mb-4" role="search">
+    <div class="col-sm-8 col-md-6">
+      <label class="visually-hidden" for="q">Buscar por nombre</label>
+      <input type="search"
+             class="form-control"
+             id="q"
+             name="q"
+             value="{{ busqueda }}"
+             placeholder="Buscar por nombre"
+             autocomplete="off">
+    </div>
+    <div class="col-auto d-flex gap-2">
+      <button class="btn btn-primary" type="submit">
+        <i class="bi bi-search" aria-hidden="true"></i> Buscar
+      </button>
+      {% if busqueda %}
+      <a class="btn btn-link" href="{% url 'pasajeros:lista' %}">Limpiar</a>
+      {% endif %}
+    </div>
+  </form>
+
+  {% if filas %}
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th scope="col">Pasajero</th>
+          <th scope="col">Habitación</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for fila in filas %}
+        <tr>
+          <td>{{ fila.pasajero.nombre }}</td>
+          <td>N° {{ fila.detallehospedaje.habitacion.numero }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="text-secondary mb-0">
+    {% if busqueda %}No se encontraron pasajeros hospedados con ese nombre.{% else %}No hay pasajeros hospedados actualmente.{% endif %}
+  </p>
+  {% endif %}
+</section>
+{% endblock %}
