@@ -1,7 +1,7 @@
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.http import JsonResponse
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.views import View
 from django.views.generic import DetailView
 
@@ -11,6 +11,7 @@ from usuarios.mixins import PersonalRequeridoMixin
 from .forms import SolicitudHospedajeForm
 from .models import Hospedaje
 from .services import (
+    anular_hospedaje,
     buscar_pasajero_por_rut,
     calcular_costo,
     proponer_habitaciones,
@@ -89,7 +90,7 @@ class RegistrarHospedajeView(PersonalRequeridoMixin, View):
             if not propuesta:
                 messages.error(
                     request,
-                    f'No hay habitaciones vacantes disponibles que sumen exactamente {cantidad} pasajero(s).',
+                    f'No hay suficiente capacidad en habitaciones vacantes para {cantidad} pasajero(s).',
                 )
                 return render(request, self.template_name, {'paso': 1, 'form': form})
 
@@ -184,3 +185,19 @@ class DetalleHospedajeView(PersonalRequeridoMixin, DetailView):
         context['costo_formateado'] = formatear_clp(self.object.costo_total)
         context['detalles'] = self.object.detalles.all()
         return context
+
+
+class AnularHospedajeView(PersonalRequeridoMixin, View):
+    """Anula un hospedaje sin pago y vuelve sus habitaciones a vacante."""
+
+    def post(self, request, pk):
+        hospedaje = get_object_or_404(Hospedaje, pk=pk)
+        try:
+            anular_hospedaje(hospedaje)
+            messages.success(
+                request,
+                f'Hospedaje N° {hospedaje.pk} anulado correctamente. Las habitaciones quedaron vacantes.',
+            )
+        except ValidationError as exc:
+            messages.error(request, ' '.join(exc.messages))
+        return redirect('hospedaje:detalle', pk=hospedaje.pk)

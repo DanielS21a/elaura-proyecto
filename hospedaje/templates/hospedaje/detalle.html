@@ -82,9 +82,18 @@
     <button type="button" class="btn btn-success" disabled>
       <i class="bi bi-cash-coin me-1" aria-hidden="true"></i>Pagar y Check-in (Próximamente)
     </button>
-    <button type="button" class="btn btn-outline-danger" disabled>
-      <i class="bi bi-x-circle me-1" aria-hidden="true"></i>Anular hospedaje (Próximamente)
-    </button>
+    {% if hospedaje.estado == 'ACTIVA' and not hospedaje.pago %}
+      <form method="post" action="{% url 'hospedaje:anular' hospedaje.pk %}" onsubmit="return confirm('¿Seguro que deseas anular este hospedaje? Las habitaciones volverán a quedar vacantes.');">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-outline-danger">
+          <i class="bi bi-x-circle me-1" aria-hidden="true"></i>Anular hospedaje
+        </button>
+      </form>
+    {% else %}
+      <button type="button" class="btn btn-outline-danger" disabled>
+        <i class="bi bi-x-circle me-1" aria-hidden="true"></i>Anular hospedaje
+      </button>
+    {% endif %}
   </div>
 </div>
 {% endblock %}

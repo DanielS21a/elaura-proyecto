@@ -63,8 +63,11 @@ def buscar_pasajero_por_rut(rut):
     return Pasajero.objects.filter(rut=rut).first()
 
 
-# Propone habitaciones vacantes cuya capacidad sume exactamente n_pasajeros (o lista vacía).
+# Propone habitaciones vacantes para n_pasajeros (prioriza suma exacta y, si no hay, el menor exceso de camas).
 def proponer_habitaciones(n_pasajeros):
+    if n_pasajeros < 1:
+        return []
+
     habitaciones = list(
         Habitacion.objects.filter(
             eliminada=False,
@@ -72,8 +75,12 @@ def proponer_habitaciones(n_pasajeros):
         ).order_by('-capacidad', 'numero')
     )
 
-    # Busca una combinación cuya suma de capacidades sea exactamente n_pasajeros.
-    def buscar(indice, faltan):
+    capacidad_total = sum(h.capacidad for h in habitaciones)
+    if capacidad_total < n_pasajeros:
+        return []
+
+    # Busca una combinación cuya suma de capacidades sea igual al objetivo.
+    def buscar_exacta(indice, faltan):
         if faltan == 0:
             return []
         if indice >= len(habitaciones) or faltan < 0:
@@ -82,14 +89,20 @@ def proponer_habitaciones(n_pasajeros):
         habitacion = habitaciones[indice]
         # Primero intenta incluir la habitación actual (prioriza mayor capacidad).
         if habitacion.capacidad <= faltan:
-            resultado = buscar(indice + 1, faltan - habitacion.capacidad)
+            resultado = buscar_exacta(indice + 1, faltan - habitacion.capacidad)
             if resultado is not None:
                 return [habitacion] + resultado
 
-        # Si con esa habitación no se logra sumar exacto, prueba saltándola.
-        return buscar(indice + 1, faltan)
+        # Si con esa habitación no se logra sumar el objetivo, prueba saltándola.
+        return buscar_exacta(indice + 1, faltan)
 
-    return buscar(0, n_pasajeros) or []
+    # Intenta primero suma exacta (objetivo = n_pasajeros); si no hay, prueba con 1, 2... camas extra.
+    for objetivo in range(n_pasajeros, capacidad_total + 1):
+        propuesta = buscar_exacta(0, objetivo)
+        if propuesta is not None:
+            return propuesta
+
+    return []
 
 
 # Calcula el costo total: pasajeros x días x tarifa por pasajero por día.
@@ -141,14 +154,14 @@ def registrar_hospedaje(recepcionista, dias_estadia, asignaciones, rut_responsab
     if len(habitaciones_por_id) != len(ids_habitaciones):
         raise ValidationError('Alguna habitación no existe o fue eliminada.')
 
-    # Cada habitación debe estar vacante y tener exactamente su capacidad (RN03).
+    # Cada habitación debe estar vacante y no superar su capacidad máxima.
     for asignacion in asignaciones:
         habitacion = habitaciones_por_id[asignacion['habitacion_id']]
         if habitacion.estado != Habitacion.Disponibilidad.VACANTE:
             raise ValidationError(f'La habitación {habitacion.numero} no está vacante.')
-        if len(asignacion['pasajeros']) != habitacion.capacidad:
+        if len(asignacion['pasajeros']) < 1 or len(asignacion['pasajeros']) > habitacion.capacidad:
             raise ValidationError(
-                f'La habitación {habitacion.numero} necesita exactamente {habitacion.capacidad} pasajero(s).'
+                f'La habitación {habitacion.numero} admite entre 1 y {habitacion.capacidad} pasajero(s).'
             )
 
     # Se crea o actualiza cada pasajero.
