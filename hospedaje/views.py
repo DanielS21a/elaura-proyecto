@@ -7,11 +7,14 @@ from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.decorators import method_decorator
 from django.views import View
+from django.views.decorators.csrf import csrf_exempt
 from django.views.generic import DetailView
 
 from habitaciones.models import Habitacion
 from pagos.forms import PagoForm
+from pagos.models import Pago
 from usuarios.mixins import PersonalRequeridoMixin
 
 from .forms import SolicitudHospedajeForm
@@ -20,6 +23,9 @@ from .services import (
     buscar_pasajero_por_rut,
     calcular_costo,
     concretar_hospedaje,
+    confirmar_pago_webpay,
+    finalizar_hospedaje,
+    iniciar_pago_webpay,
     normalizar_y_validar_rut,
     proponer_habitaciones,
     validar_solicitud,
@@ -360,23 +366,46 @@ class PagoHospedajeView(PersonalRequeridoMixin, View):
         if not consentimientos_generados(solicitud):
             error = 'Antes de registrar el pago debes generar e imprimir los consentimientos de datos.'
         elif form.is_valid():
-            try:
-                hospedaje = concretar_hospedaje(
-                    recepcionista=request.user,
-                    dias_estadia=solicitud['dias_estadia'],
-                    asignaciones=solicitud['asignaciones'],
-                    rut_responsable=solicitud['rut_responsable'],
-                    medio=form.cleaned_data['medio'],
-                )
-            except ValidationError as exc:
-                error = ' '.join(exc.messages)
+            medio = form.cleaned_data['medio']
+            if medio == Pago.Medio.DEBITO:
+                try:
+                    validar_solicitud(
+                        solicitud['dias_estadia'],
+                        solicitud['asignaciones'],
+                        solicitud['rut_responsable'],
+                    )
+                    total_pasajeros = sum(len(a['pasajeros']) for a in solicitud['asignaciones'])
+                    monto = calcular_costo(total_pasajeros, solicitud['dias_estadia'])
+                    return_url = request.build_absolute_uri(reverse('hospedaje:webpay_retorno'))
+                    webpay = iniciar_pago_webpay(monto, return_url)
+                except ValidationError as exc:
+                    error = ' '.join(exc.messages)
+                except Exception as exc:
+                    error = f'No se pudo iniciar la transacción en Webpay: {exc}'
+                else:
+                    return render(request, 'hospedaje/webpay_redirigir.html', {
+                        'url': webpay['url'],
+                        'token': webpay['token'],
+                        'monto': monto,
+                    })
             else:
-                del request.session[SESION_SOLICITUD]
-                messages.success(
-                    request,
-                    f'Pago registrado y check-in realizado. Hospedaje N° {hospedaje.pk} confirmado.',
-                )
-                return redirect('hospedaje:detalle', pk=hospedaje.pk)
+                try:
+                    hospedaje = concretar_hospedaje(
+                        recepcionista=request.user,
+                        dias_estadia=solicitud['dias_estadia'],
+                        asignaciones=solicitud['asignaciones'],
+                        rut_responsable=solicitud['rut_responsable'],
+                        medio=medio,
+                    )
+                except ValidationError as exc:
+                    error = ' '.join(exc.messages)
+                else:
+                    del request.session[SESION_SOLICITUD]
+                    messages.success(
+                        request,
+                        f'Pago registrado y check-in realizado. Hospedaje N° {hospedaje.pk} confirmado.',
+                    )
+                    return redirect('hospedaje:detalle', pk=hospedaje.pk)
 
         return render(request, self.template_name, {
             **self._resumen(solicitud),
@@ -402,3 +431,82 @@ class DetalleHospedajeView(PersonalRequeridoMixin, DetailView):
         context['costo_formateado'] = formatear_clp(self.object.costo_total)
         context['detalles'] = self.object.detalles.all()
         return context
+
+
+class FinalizarHospedajeView(PersonalRequeridoMixin, View):
+    """Registra el check-out: finaliza el hospedaje activo y deja sus habitaciones vacantes."""
+
+    http_method_names = ['post']
+
+    def post(self, request, pk):
+        try:
+            hospedaje = finalizar_hospedaje(pk)
+        except Hospedaje.DoesNotExist:
+            raise Http404
+        except ValidationError as exc:
+            messages.error(request, ' '.join(exc.messages))
+        else:
+            messages.success(
+                request,
+                f'Check-out realizado. Hospedaje N° {hospedaje.pk} finalizado y habitaciones vacantes.',
+            )
+        return redirect('hospedaje:detalle', pk=pk)
+
+
+@method_decorator(csrf_exempt, name='dispatch')
+class WebpayRetornoView(PersonalRequeridoMixin, View):
+    """Recibe el retorno desde Webpay Plus, confirma la transacción y concreta el hospedaje."""
+
+    def get(self, request):
+        return self._procesar_retorno(request)
+
+    def post(self, request):
+        return self._procesar_retorno(request)
+
+    def _procesar_retorno(self, request):
+        solicitud = request.session.get(SESION_SOLICITUD)
+        if not solicitud:
+            messages.warning(request, 'No hay un hospedaje en curso. Comienza un nuevo registro.')
+            return redirect('hospedaje:registrar')
+
+        token_ws = request.POST.get('token_ws') or request.GET.get('token_ws')
+        tbk_token = request.POST.get('TBK_TOKEN') or request.GET.get('TBK_TOKEN')
+
+        if tbk_token or not token_ws:
+            messages.warning(
+                request,
+                'El pago en Webpay fue anulado. Puedes intentar nuevamente o elegir otro medio de pago.',
+            )
+            return redirect('hospedaje:pago')
+
+        try:
+            respuesta = confirmar_pago_webpay(token_ws)
+        except Exception as exc:
+            messages.error(request, f'Error al confirmar el pago en Webpay: {exc}')
+            return redirect('hospedaje:pago')
+
+        if respuesta.get('status') != 'AUTHORIZED' or respuesta.get('response_code') != 0:
+            messages.error(
+                request,
+                'El pago fue rechazado por Webpay. Intenta con otra tarjeta u otro medio de pago.',
+            )
+            return redirect('hospedaje:pago')
+
+        try:
+            hospedaje = concretar_hospedaje(
+                recepcionista=request.user,
+                dias_estadia=solicitud['dias_estadia'],
+                asignaciones=solicitud['asignaciones'],
+                rut_responsable=solicitud['rut_responsable'],
+                medio=Pago.Medio.DEBITO,
+            )
+        except ValidationError as exc:
+            messages.error(request, ' '.join(exc.messages))
+            return redirect('hospedaje:pago')
+
+        del request.session[SESION_SOLICITUD]
+        messages.success(
+            request,
+            f'Pago con Webpay autorizado y check-in realizado. Hospedaje N° {hospedaje.pk} confirmado.',
+        )
+        return redirect('hospedaje:detalle', pk=hospedaje.pk)

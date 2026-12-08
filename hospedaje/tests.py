@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 from django.test import TestCase
 from django.urls import reverse
 
@@ -42,7 +44,7 @@ class PagoYCheckinTests(TestCase):
         if generar_consentimientos:
             self.client.get(self.url_consentimientos)
         datos = {
-            'accion': 'pagar', 'medio': 'DEBITO', 'acepta_precio': 'on', 'consentimiento_firmado': 'on',
+            'accion': 'pagar', 'medio': 'EFECTIVO', 'acepta_precio': 'on', 'consentimiento_firmado': 'on',
             **cambios,
         }
         return self.client.post(self.url_pago, datos)
@@ -69,7 +71,7 @@ class PagoYCheckinTests(TestCase):
         self.assertRedirects(respuesta, reverse('hospedaje:detalle', args=[hospedaje.pk]))
         self.assertEqual(hospedaje.estado, Hospedaje.Estado.ACTIVA)
         self.assertEqual(hospedaje.pago.monto, 120000)
-        self.assertEqual(hospedaje.pago.medio, Pago.Medio.DEBITO)
+        self.assertEqual(hospedaje.pago.medio, Pago.Medio.EFECTIVO)
         self.assertEqual(hospedaje.responsable.pasajero_id, '11111111-1')
         self.assertEqual(Pasajero.objects.filter(documento__isnull=False).count(), 2)
         self.assertEqual(Pasajero.objects.get(rut='11111111-1').correo, 'ana@correo.cl')
@@ -207,3 +209,127 @@ class BuscarPasajeroTests(TestCase):
     def test_sin_sesion_no_responde_datos(self):
         self.client.logout()
         self.assertEqual(self.client.get(self.url, {'rut': '11111111-1'}).status_code, 302)
+
+
+class FinalizarHospedajeTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.gerente = Usuario.objects.create_user('gerente', nombre='Gerente', rol=Usuario.Rol.GERENTE)
+        cls.recepcionista = Usuario.objects.create_user(
+            'recepcion', nombre='Recepción', rol=Usuario.Rol.RECEPCIONISTA
+        )
+        cls.habitacion = Habitacion.objects.create(
+            numero=301, capacidad=2, orientacion='PARQUE', registrada_por=cls.gerente
+        )
+
+    def setUp(self):
+        self.client.force_login(self.recepcionista)
+        self.client.post(reverse('hospedaje:registrar'), {
+            'paso': '2', 'cantidad_pasajeros': 1, 'dias_estadia': 2, 'responsable': '0',
+            'rut_0': '11.111.111-1', 'nombre_0': 'Ana Pérez', 'telefono_0': '', 'correo_0': '',
+            'habitacion_0': self.habitacion.pk,
+        })
+        self.client.get(reverse('hospedaje:consentimientos'))
+        self.client.post(reverse('hospedaje:pago'), {
+            'accion': 'pagar', 'medio': 'EFECTIVO', 'acepta_precio': 'on', 'consentimiento_firmado': 'on',
+        })
+        self.hospedaje = Hospedaje.objects.get()
+
+    def test_finalizar_deja_hospedaje_finalizado_y_habitacion_vacante(self):
+        self.habitacion.refresh_from_db()
+        self.assertFalse(self.habitacion.esta_vacante())
+
+        respuesta = self.client.post(reverse('hospedaje:finalizar', args=[self.hospedaje.pk]), follow=True)
+        self.assertRedirects(respuesta, reverse('hospedaje:detalle', args=[self.hospedaje.pk]))
+        self.assertContains(respuesta, 'Check-out realizado')
+        self.assertNotContains(respuesta, 'Finalizar hospedaje (Check-out)')
+
+        self.hospedaje.refresh_from_db()
+        self.habitacion.refresh_from_db()
+        self.assertEqual(self.hospedaje.estado, Hospedaje.Estado.FINALIZADA)
+        self.assertTrue(self.habitacion.esta_vacante())
+
+    def test_no_se_puede_finalizar_dos_veces(self):
+        url = reverse('hospedaje:finalizar', args=[self.hospedaje.pk])
+        self.client.post(url)
+        respuesta = self.client.post(url, follow=True)
+        self.assertContains(respuesta, 'Solo se pueden finalizar hospedajes activos.')
+
+    def test_sin_sesion_redirige_a_login(self):
+        self.client.logout()
+        respuesta = self.client.post(reverse('hospedaje:finalizar', args=[self.hospedaje.pk]))
+        self.assertEqual(respuesta.status_code, 302)
+
+
+class WebpayDebitoTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.gerente = Usuario.objects.create_user('gerente', nombre='Gerente', rol=Usuario.Rol.GERENTE)
+        cls.recepcionista = Usuario.objects.create_user(
+            'recepcion', nombre='Recepción', rol=Usuario.Rol.RECEPCIONISTA
+        )
+        cls.habitacion = Habitacion.objects.create(
+            numero=401, capacidad=2, orientacion='MAR', registrada_por=cls.gerente
+        )
+
+    def setUp(self):
+        self.client.force_login(self.recepcionista)
+        self.client.post(reverse('hospedaje:registrar'), {
+            'paso': '2', 'cantidad_pasajeros': 1, 'dias_estadia': 2, 'responsable': '0',
+            'rut_0': '11.111.111-1', 'nombre_0': 'Ana Pérez', 'telefono_0': '', 'correo_0': '',
+            'habitacion_0': self.habitacion.pk,
+        })
+        self.client.get(reverse('hospedaje:consentimientos'))
+
+    @patch('hospedaje.views.iniciar_pago_webpay')
+    def test_debito_inicia_transaccion_y_redirige_a_webpay(self, mock_iniciar):
+        mock_iniciar.return_value = {
+            'token': 'tok-prueba-123',
+            'url': 'https://webpay3gint.transbank.cl/webpayserver/initTransaction',
+        }
+        respuesta = self.client.post(reverse('hospedaje:pago'), {
+            'accion': 'pagar', 'medio': 'DEBITO', 'acepta_precio': 'on', 'consentimiento_firmado': 'on',
+        })
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, 'tok-prueba-123')
+        self.assertContains(respuesta, 'https://webpay3gint.transbank.cl/webpayserver/initTransaction')
+        self.assertFalse(Hospedaje.objects.exists())
+        mock_iniciar.assert_called_once()
+
+    @patch('hospedaje.views.confirmar_pago_webpay')
+    def test_retorno_autorizado_concreta_hospedaje_y_pago_debito(self, mock_confirmar):
+        mock_confirmar.return_value = {'status': 'AUTHORIZED', 'response_code': 0}
+        respuesta = self.client.post(
+            reverse('hospedaje:webpay_retorno'),
+            {'token_ws': 'tok-ok-123'},
+        )
+        hospedaje = Hospedaje.objects.get()
+        self.assertRedirects(respuesta, reverse('hospedaje:detalle', args=[hospedaje.pk]))
+        self.assertEqual(hospedaje.pago.medio, Pago.Medio.DEBITO)
+        self.habitacion.refresh_from_db()
+        self.assertFalse(self.habitacion.esta_vacante())
+        self.assertNotIn(SESION_SOLICITUD, self.client.session)
+
+    @patch('hospedaje.views.confirmar_pago_webpay')
+    def test_retorno_rechazado_no_guarda_nada(self, mock_confirmar):
+        mock_confirmar.return_value = {'status': 'FAILED', 'response_code': -1}
+        respuesta = self.client.post(
+            reverse('hospedaje:webpay_retorno'),
+            {'token_ws': 'tok-fail-123'},
+            follow=True,
+        )
+        self.assertRedirects(respuesta, reverse('hospedaje:pago'))
+        self.assertContains(respuesta, 'rechazado por Webpay')
+        self.assertFalse(Hospedaje.objects.exists())
+        self.habitacion.refresh_from_db()
+        self.assertTrue(self.habitacion.esta_vacante())
+
+    def test_retorno_anulado_con_tbk_token_no_guarda_nada(self):
+        respuesta = self.client.post(
+            reverse('hospedaje:webpay_retorno'),
+            {'TBK_TOKEN': 'tok-anulado'},
+            follow=True,
+        )
+        self.assertRedirects(respuesta, reverse('hospedaje:pago'))
+        self.assertContains(respuesta, 'pago en Webpay fue anulado')
+        self.assertFalse(Hospedaje.objects.exists())

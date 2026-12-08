@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% load dinero %}
+{% block titulo %}Redirigiendo a Webpay{% endblock %}
+{% block contenido %}
+<div class="panel text-center py-5 mx-auto" style="max-width: 32rem;">
+  <div class="spinner-border text-primary mb-3" role="status" aria-hidden="true"></div>
+  <h1 class="h4 mb-2">Redirigiendo a Webpay Plus</h1>
+  <p class="text-secondary mb-4">
+    Se está iniciando la simulación de pago con tarjeta de débito por <strong>{{ monto|clp }}</strong>.
+    Si no eres redirigido automáticamente, presiona el botón.
+  </p>
+  <form id="form-webpay" method="post" action="{{ url }}">
+    <input type="hidden" name="token_ws" value="{{ token }}">
+    <button type="submit" class="btn btn-primary btn-lg">Continuar a Webpay</button>
+  </form>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  document.getElementById('form-webpay').submit();
+</script>
+{% endblock %}

@@ -111,6 +111,14 @@
       <i class="bi bi-printer me-1" aria-hidden="true"></i>Reimprimir consentimientos
     </a>
     {% endif %}
+    {% if hospedaje.estado == 'ACTIVA' %}
+    <form method="post" action="{% url 'hospedaje:finalizar' hospedaje.pk %}" class="ms-auto" onsubmit="return confirm('¿Confirmar check-out y desocupar las habitaciones de este hospedaje?');">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-danger">
+        <i class="bi bi-box-arrow-right me-1" aria-hidden="true"></i>Finalizar hospedaje (Check-out)
+      </button>
+    </form>
+    {% endif %}
   </div>
 </div>
 {% endblock %}

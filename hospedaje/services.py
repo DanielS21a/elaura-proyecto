@@ -4,12 +4,16 @@ Las reglas viven aquí y no en las vistas ni en los modelos.
 """
 
 from datetime import timedelta
+from uuid import uuid4
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import transaction
 from django.utils import timezone
+from transbank.common.integration_api_keys import IntegrationApiKeys
+from transbank.common.integration_commerce_codes import IntegrationCommerceCodes
+from transbank.webpay.webpay_plus.transaction import Transaction
 
 from consentimiento.models import DocumentoConsentimiento
 from habitaciones.models import Habitacion
@@ -294,3 +298,45 @@ def concretar_hospedaje(recepcionista, dias_estadia, asignaciones, rut_responsab
     hospedaje = registrar_hospedaje(recepcionista, dias_estadia, asignaciones, rut_responsable)
     generar_consentimientos(hospedaje)
     return registrar_pago_y_checkin(hospedaje, recepcionista, medio)
+
+
+# Finaliza un hospedaje activo (check-out) y deja sus habitaciones vacantes.
+@transaction.atomic
+def finalizar_hospedaje(hospedaje_id):
+    hospedaje = Hospedaje.objects.select_for_update().get(pk=hospedaje_id, eliminada=False)
+
+    if hospedaje.estado != Hospedaje.Estado.ACTIVA:
+        raise ValidationError('Solo se pueden finalizar hospedajes activos.')
+
+    hospedaje.estado = Hospedaje.Estado.FINALIZADA
+    hospedaje.save(update_fields=['estado'])
+
+    Habitacion.objects.filter(detalles__hospedaje=hospedaje).update(
+        estado=Habitacion.Disponibilidad.VACANTE
+    )
+
+    return hospedaje
+
+
+def _transaccion_webpay():
+    return Transaction.build_for_integration(
+        IntegrationCommerceCodes.WEBPAY_PLUS,
+        IntegrationApiKeys.WEBPAY,
+    )
+
+
+def iniciar_pago_webpay(monto, return_url):
+    """Crea una transacción en Webpay Plus (ambiente de integración) y devuelve token y url."""
+    buy_order = f'ELA-{uuid4().hex[:20]}'
+    session_id = uuid4().hex
+    return _transaccion_webpay().create(
+        buy_order=buy_order,
+        session_id=session_id,
+        amount=monto,
+        return_url=return_url,
+    )
+
+
+def confirmar_pago_webpay(token_ws):
+    """Confirma (commit) una transacción en Webpay Plus usando el token de retorno."""
+    return _transaccion_webpay().commit(token=token_ws)

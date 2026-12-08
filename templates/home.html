@@ -8,7 +8,7 @@
   </span>
   <h1 class="mt-3 mb-3">Bienvenido{% if user.nombre %}, {{ user.nombre }}{% endif %}</h1>
   <p class="fs-5 portada-texto mb-4">
-    Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua, ut enim ad minim veniam quis nostrud exercitation ullamco laboris.
+    Sistema de gestión interna de Hotel El Aura. Administra habitaciones, registra hospedajes con check-in y check-out, consulta pasajeros y revisa el historial de pagos desde un solo lugar.
   </p>
   <div class="d-flex flex-wrap gap-2">
     <a class="btn btn-sol btn-lg" href="{% url 'habitaciones:lista' %}">
@@ -24,8 +24,8 @@
 
 <section class="mb-4 mb-lg-5" aria-labelledby="titulo-modulos">
   <div class="mb-3">
-    <h2 id="titulo-modulos" class="titulo-seccion h3 mb-1">Lorem ipsum dolor</h2>
-    <p class="text-secondary mb-0">Consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.</p>
+    <h2 id="titulo-modulos" class="titulo-seccion h3 mb-1">Módulos principales</h2>
+    <p class="text-secondary mb-0">Accede rápidamente a las operaciones diarias del hotel.</p>
   </div>
 
   <div class="row row-cols-1 row-cols-sm-2 row-cols-xl-4 g-3">
@@ -37,7 +37,7 @@
           </div>
           <h3 class="h5 fw-semibold mb-2">Habitaciones</h3>
           <p class="text-secondary small flex-grow-1 mb-3">
-            Lorem ipsum dolor sit amet, consectetur adipiscing elit. Ut enim ad minim veniam quis nostrud.
+            Revisa la disponibilidad, capacidad y orientación de cada habitación, o administra el catálogo del hotel.
           </p>
           <a class="fw-semibold text-decoration-none stretched-link" href="{% url 'habitaciones:lista' %}">
             Ir a habitaciones <i class="bi bi-arrow-right" aria-hidden="true"></i>
@@ -54,10 +54,10 @@
           </div>
           <h3 class="h5 fw-semibold mb-2">Hospedajes</h3>
           <p class="text-secondary small flex-grow-1 mb-3">
-            Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla.
+            Registra nuevos hospedajes, asigna habitaciones y pasajeros, emite consentimientos y realiza el check-in.
           </p>
-          <a class="fw-semibold text-decoration-none stretched-link" href="#" data-pendiente="Hospedajes">
-            Ver módulo <i class="bi bi-arrow-right" aria-hidden="true"></i>
+          <a class="fw-semibold text-decoration-none stretched-link" href="{% url 'hospedaje:registrar' %}">
+            Registrar hospedaje <i class="bi bi-arrow-right" aria-hidden="true"></i>
           </a>
         </div>
       </article>
@@ -71,10 +71,10 @@
           </div>
           <h3 class="h5 fw-semibold mb-2">Pasajeros</h3>
           <p class="text-secondary small flex-grow-1 mb-3">
-            Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim.
+            Consulta los huéspedes hospedados actualmente, las salidas programadas para hoy y su historial de estadías.
           </p>
           <a class="fw-semibold text-decoration-none stretched-link" href="{% url 'pasajeros:hospedados' %}">
-            Ver módulo <i class="bi bi-arrow-right" aria-hidden="true"></i>
+            Ver hospedados <i class="bi bi-arrow-right" aria-hidden="true"></i>
           </a>
         </div>
       </article>
@@ -88,10 +88,10 @@
           </div>
           <h3 class="h5 fw-semibold mb-2">Pagos</h3>
           <p class="text-secondary small flex-grow-1 mb-3">
-            Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium doloremque laudantium.
+            Revisa el historial de transacciones registradas, los medios de pago utilizados y el total recaudado.
           </p>
           <a class="fw-semibold text-decoration-none stretched-link" href="{% url 'pagos:historial' %}">
-            Ver módulo <i class="bi bi-arrow-right" aria-hidden="true"></i>
+            Ver historial <i class="bi bi-arrow-right" aria-hidden="true"></i>
           </a>
         </div>
       </article>
@@ -102,26 +102,26 @@
 <div class="row g-4">
   <div class="col-lg-7">
     <section class="panel h-100" aria-labelledby="titulo-informacion">
-      <h2 id="titulo-informacion" class="titulo-seccion h3 mb-3">Lorem ipsum dolor sit amet</h2>
+      <h2 id="titulo-informacion" class="titulo-seccion h3 mb-3">Operación de recepción</h2>
       <p class="text-secondary">
-        Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.
+        Cada hospedaje se confirma únicamente al completar el pago y generar los documentos de consentimiento de datos de todos los pasajeros. Al concretar el registro, las habitaciones asignadas pasan automáticamente a estado ocupado.
       </p>
       <p class="text-secondary mb-4">
-        Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.
+        Cuando el huésped se retire del hotel, ingresa al detalle de su hospedaje y presiona <strong>Finalizar hospedaje (Check-out)</strong> para liberar las habitaciones y dejarlas nuevamente vacantes.
       </p>
       <div class="row g-3 pt-3 border-top">
         <div class="col-sm-6 d-flex gap-2">
           <i class="bi bi-check2-circle icono-detalle flex-shrink-0" aria-hidden="true"></i>
           <div>
-            <h3 class="h6 fw-semibold mb-1">Consectetur adipiscing</h3>
-            <p class="text-secondary small mb-0">Sed do eiusmod tempor incididunt ut labore et dolore.</p>
+            <h3 class="h6 fw-semibold mb-1">Registro validado</h3>
+            <p class="text-secondary small mb-0">Validación de RUT, capacidad por habitación y consentimientos previos al pago.</p>
           </div>
         </div>
         <div class="col-sm-6 d-flex gap-2">
           <i class="bi bi-clock-history icono-detalle flex-shrink-0" aria-hidden="true"></i>
           <div>
-            <h3 class="h6 fw-semibold mb-1">Eiusmod tempor</h3>
-            <p class="text-secondary small mb-0">Ut enim ad minim veniam quis nostrud exercitation.</p>
+            <h3 class="h6 fw-semibold mb-1">Control de salidas</h3>
+            <p class="text-secondary small mb-0">Seguimiento de huéspedes activos y salidas del día desde el módulo de pasajeros.</p>
           </div>
         </div>
       </div>
@@ -130,25 +130,25 @@
 
   <div class="col-lg-5">
     <aside class="panel h-100" aria-labelledby="titulo-avisos">
-      <h2 id="titulo-avisos" class="titulo-seccion h4 mb-3">Avisos recientes</h2>
+      <h2 id="titulo-avisos" class="titulo-seccion h4 mb-3">Recordatorios</h2>
       <ul class="list-unstyled mb-0">
         <li class="pb-3 mb-3 border-bottom">
           <span class="small fw-semibold text-secondary d-block mb-1">
-            <i class="bi bi-bookmark-star me-1" aria-hidden="true"></i> Lorem ipsum
+            <i class="bi bi-bookmark-star me-1" aria-hidden="true"></i> Consentimiento de datos
           </span>
-          <p class="mb-0 small">Lorem ipsum dolor sit amet, consectetur adipiscing elit sed do eiusmod tempor.</p>
+          <p class="mb-0 small">Recuerda generar e imprimir los consentimientos antes de registrar el pago del hospedaje.</p>
         </li>
         <li class="pb-3 mb-3 border-bottom">
           <span class="small fw-semibold text-secondary d-block mb-1">
-            <i class="bi bi-info-circle me-1" aria-hidden="true"></i> Dolor sit amet
+            <i class="bi bi-info-circle me-1" aria-hidden="true"></i> Check-out de habitaciones
           </span>
-          <p class="mb-0 small">Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip.</p>
+          <p class="mb-0 small">Finaliza el hospedaje desde su vista de detalle para que las habitaciones vuelvan a estar vacantes.</p>
         </li>
         <li>
           <span class="small fw-semibold text-secondary d-block mb-1">
-            <i class="bi bi-bell me-1" aria-hidden="true"></i> Consectetur elit
+            <i class="bi bi-bell me-1" aria-hidden="true"></i> Pasajeros frecuentes
           </span>
-          <p class="mb-0 small">Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore.</p>
+          <p class="mb-0 small">Al ingresar un RUT ya registrado, el sistema recupera automáticamente los datos del pasajero.</p>
         </li>
       </ul>
     </aside>
