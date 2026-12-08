@@ -1,0 +1,51 @@
+/* Documento imprimible de consentimiento: una hoja tamaño carta por pasajero. */
+:root { --profundo: #12383f; --primario: #1b6470; --linea: #c9d3d3; }
+
+* { box-sizing: border-box; }
+body { margin: 0; color: #1d2f33; background: #e9eeed; font: 11pt/1.5 'Figtree', system-ui, sans-serif; }
+
+.barra-impresion {
+  position: sticky; top: 0; z-index: 1;
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  padding: .75rem 1.5rem; color: #fff; background: var(--profundo);
+}
+.barra-impresion a { color: #fff; }
+.barra-impresion button {
+  padding: .5rem 1.5rem; border: 0; border-radius: .4rem; cursor: pointer;
+  color: #1d2f33; background: #e6b566; font: inherit; font-weight: 600;
+}
+
+.hoja {
+  width: 21.59cm; min-height: 27.94cm; margin: 1.5rem auto; padding: 1.8cm 2cm;
+  background: #fff; box-shadow: 0 4px 20px rgb(18 56 63 / 15%);
+}
+.encabezado { display: flex; justify-content: space-between; gap: 1.5rem; padding-bottom: .8rem; margin-bottom: 1.2rem; border-bottom: 2px solid var(--profundo); }
+.marca { margin: 0; color: var(--primario); font-family: 'Marcellus', Georgia, serif; font-size: 13pt; }
+h1 { margin: .2rem 0 0; font-family: 'Marcellus', Georgia, serif; font-size: 17pt; font-weight: 400; line-height: 1.25; }
+h2 { margin: 1.1rem 0 .4rem; color: var(--profundo); font-size: 11pt; text-transform: uppercase; letter-spacing: .03em; }
+
+.folio { display: grid; grid-template-columns: auto auto; gap: .1rem .6rem; margin: 0; font-size: 9.5pt; white-space: nowrap; }
+.folio dt { color: #54686d; }
+.folio dd { margin: 0; font-weight: 600; }
+
+.datos { width: 100%; border-collapse: collapse; }
+.datos th, .datos td { padding: .3rem .5rem; border: 1px solid var(--linea); text-align: left; }
+.datos th { width: 38%; font-weight: 600; background: #f3f6f5; }
+
+p { margin: 0 0 .5rem; }
+.condiciones { margin: 0; padding-left: 1.2rem; }
+.condiciones li { margin-bottom: .35rem; }
+
+.firmas { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5cm; margin-top: 2.2cm; text-align: center; }
+.firmas .linea { display: block; border-top: 1px solid #1d2f33; margin-bottom: .3rem; }
+.firmas p { margin: 0; font-weight: 600; }
+.firmas .detalle { font-weight: 400; color: #54686d; font-size: 9.5pt; }
+
+@page { size: letter; margin: 0; }
+
+@media print {
+  body { background: #fff; }
+  .barra-impresion { display: none; }
+  .hoja { margin: 0; box-shadow: none; break-after: page; }
+  .hoja:last-child { break-after: auto; }
+}

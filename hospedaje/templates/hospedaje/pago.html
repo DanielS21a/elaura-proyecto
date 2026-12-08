@@ -1,0 +1,148 @@
+{% extends 'base.html' %}
+{% load dinero static %}
+{% block titulo %}Pago y check-in{% endblock %}
+{% block contenido %}
+<nav aria-label="Ruta de navegación">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'inicio' %}">Inicio</a></li>
+    <li class="breadcrumb-item"><a href="{{ url_editar }}">Registrar hospedaje</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Pago y check-in</li>
+  </ol>
+</nav>
+
+<h1 class="mb-1">Pago y check-in</h1>
+<p class="text-secondary mb-4">
+  Paso 3 de 3: informa el precio, imprime los consentimientos para que cada pasajero los firme y registra el pago.
+  El hospedaje solo se guarda si se paga ahora; si el cliente no paga, anula la solicitud.
+</p>
+
+{% if error %}
+<div class="alert alert-danger" role="alert">
+  {{ error }}
+  <a class="alert-link ms-1" href="{{ url_editar }}">Volver a editar el hospedaje</a>
+</div>
+{% endif %}
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <section class="panel mb-4" aria-labelledby="titulo-resumen">
+      <h2 id="titulo-resumen" class="h5 mb-3">Resumen del hospedaje</h2>
+      <div class="row g-3 mb-3">
+        <div class="col-sm-4">
+          <small class="text-secondary d-block">Responsable</small>
+          <strong>{{ responsable.nombre }}</strong>
+          <small class="d-block text-secondary">{{ responsable.rut }}</small>
+        </div>
+        <div class="col-sm-4">
+          <small class="text-secondary d-block">Pasajeros</small>
+          <strong class="fs-5">{{ total_pasajeros }}</strong>
+        </div>
+        <div class="col-sm-4">
+          <small class="text-secondary d-block">Días de estadía</small>
+          <strong class="fs-5">{{ dias_estadia }}</strong>
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table class="table align-middle mb-0">
+          <thead>
+            <tr>
+              <th scope="col">Habitación</th>
+              <th scope="col">Pasajeros</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for detalle in detalles %}
+            <tr>
+              <td class="text-nowrap">
+                <strong>N° {{ detalle.habitacion.numero|stringformat:'d' }}</strong>
+                <small class="d-block text-secondary">{{ detalle.habitacion.get_orientacion_display }} · cap. {{ detalle.habitacion.capacidad }}</small>
+              </td>
+              <td>
+                <ul class="list-unstyled mb-0">
+                  {% for pasajero in detalle.pasajeros %}
+                  <li>
+                    {{ pasajero.nombre }} <small class="text-secondary">({{ pasajero.rut }})</small>
+                    {% if pasajero.es_responsable %}<span class="badge text-bg-info">Responsable</span>{% endif %}
+                  </li>
+                  {% endfor %}
+                </ul>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <a class="btn btn-link px-0 mt-2" href="{{ url_editar }}"><i class="bi bi-pencil" aria-hidden="true"></i> Corregir pasajeros o habitaciones</a>
+    </section>
+  </div>
+
+  <div class="col-lg-5">
+    <form method="post" class="panel" novalidate aria-labelledby="titulo-pago">
+      {% csrf_token %}
+      <h2 id="titulo-pago" class="h5 mb-3">Registrar pago</h2>
+
+      <div class="border rounded p-3 mb-4 bg-light">
+        <small class="text-secondary d-block">Total a pagar</small>
+        <strong class="fs-2 text-primary">{{ costo_total|clp }}</strong>
+        <small class="d-block text-secondary">{{ total_pasajeros }} pasajero{{ total_pasajeros|pluralize }} × {{ dias_estadia }} día{{ dias_estadia|pluralize }} × {{ tarifa|clp }}</small>
+      </div>
+
+      <div class="border rounded p-3 mb-4" data-bloque-consentimientos>
+        <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+          <strong>Consentimiento de datos</strong>
+          {% if consentimientos_generados %}
+          <span class="badge text-bg-success" data-estado-consentimientos>Generados {{ consentimientos_generados|date:"H:i" }}</span>
+          {% else %}
+          <span class="badge text-bg-warning" data-estado-consentimientos>Pendiente</span>
+          {% endif %}
+        </div>
+        <p class="small text-secondary mb-2">
+          Se imprime un documento por pasajero ({{ total_pasajeros }}) para que lo firme antes de pagar. Es obligatorio para registrar el pago.
+        </p>
+        <a class="btn btn-outline-primary w-100" href="{% url 'hospedaje:consentimientos' %}" target="_blank" rel="noopener" data-generar-consentimientos>
+          <i class="bi bi-printer me-1" aria-hidden="true"></i>{% if consentimientos_generados %}Volver a imprimir{% else %}Generar e imprimir{% endif %} consentimientos
+        </a>
+      </div>
+
+      <fieldset class="mb-4">
+        <legend class="form-label">{{ form.medio.label }}</legend>
+        {% for opcion in form.medio %}
+        <div class="form-check">
+          {{ opcion.tag }}
+          <label class="form-check-label" for="{{ opcion.id_for_label }}">{{ opcion.choice_label }}</label>
+        </div>
+        {% endfor %}
+        {% for err in form.medio.errors %}<div class="invalid-feedback d-block">{{ err }}</div>{% endfor %}
+      </fieldset>
+
+      <div class="mb-2">
+        <div class="form-check">
+          <input class="form-check-input{% if form.acepta_precio.errors %} is-invalid{% endif %}" type="checkbox" name="acepta_precio" id="id_acepta_precio" {% if form.acepta_precio.value %}checked{% endif %}>
+          <label class="form-check-label" for="id_acepta_precio">{{ form.acepta_precio.label }}</label>
+          {% for err in form.acepta_precio.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+        </div>
+      </div>
+      <div class="mb-4">
+        <div class="form-check">
+          <input class="form-check-input{% if form.consentimiento_firmado.errors %} is-invalid{% endif %}" type="checkbox" name="consentimiento_firmado" id="id_consentimiento_firmado" {% if form.consentimiento_firmado.value %}checked{% endif %}{% if not consentimientos_generados %} disabled{% endif %}>
+          <label class="form-check-label" for="id_consentimiento_firmado">{{ form.consentimiento_firmado.label }}</label>
+          {% for err in form.consentimiento_firmado.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+        </div>
+      </div>
+
+      <button class="btn btn-success btn-lg w-100" type="submit" name="accion" value="pagar">
+        <i class="bi bi-cash-coin me-1" aria-hidden="true"></i>Registrar pago y check-in
+      </button>
+    </form>
+
+    <form method="post" class="mt-3 text-center" onsubmit="return confirm('¿El cliente no pagará? La solicitud se anulará y no se guardará ningún registro.');">
+      {% csrf_token %}
+      <button class="btn btn-outline-danger" type="submit" name="accion" value="anular">
+        <i class="bi bi-x-circle me-1" aria-hidden="true"></i>El cliente no paga: anular hospedaje
+      </button>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/hospedaje.js' %}"></script>{% endblock %}

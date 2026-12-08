@@ -1,0 +1,72 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block titulo %}Historial de pasajeros{% endblock %}
+{% block contenido %}
+<header class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+  <div>
+    <h1 class="mb-1">Historial de pasajeros</h1>
+    <p class="text-secondary mb-0">Todos los pasajeros que se han registrado en el hotel.</p>
+  </div>
+  <a class="btn btn-outline-primary btn-lg" href="{% url 'pasajeros:hospedados' %}"><i class="bi bi-people" aria-hidden="true"></i> Ver hospedados</a>
+</header>
+
+{% if pasajeros %}
+<form class="row g-2 mb-3" data-filtro-tabla="tabla-pasajeros" role="search">
+  <div class="col-12 col-md-6">
+    <label class="visually-hidden" for="filtro-pasajeros">Buscar por RUT o nombre</label>
+    <input class="form-control" type="search" id="filtro-pasajeros" placeholder="Buscar por RUT o nombre" autocomplete="off">
+  </div>
+  <div class="col-12 col-md-auto d-flex align-items-center">
+    <span class="text-secondary small">{{ pasajeros|length }} pasajero{{ pasajeros|length|pluralize }} · {{ total_hospedados }} hospedado{{ total_hospedados|pluralize }} ahora</span>
+  </div>
+</form>
+
+<div class="table-responsive panel p-0">
+  <table class="table table-hover align-middle mb-0" id="tabla-pasajeros">
+    <caption class="visually-hidden">Pasajeros registrados</caption>
+    <thead>
+      <tr>
+        <th scope="col">Nombre</th>
+        <th scope="col">RUT</th>
+        <th scope="col">Contacto</th>
+        <th scope="col" class="text-center">Estadías</th>
+        <th scope="col">Última estadía</th>
+        <th scope="col">Estado</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for pasajero in pasajeros %}
+      <tr data-busqueda="{{ pasajero.rut }} {{ pasajero.nombre|lower }}">
+        <td><a class="fw-semibold text-decoration-none" href="{% url 'pasajeros:detalle' pasajero.rut %}">{{ pasajero.nombre }}</a></td>
+        <td>{{ pasajero.rut }}</td>
+        <td class="small">
+          {% if pasajero.telefono or pasajero.correo %}
+            {% if pasajero.telefono %}<span class="d-block"><i class="bi bi-telephone" aria-hidden="true"></i> {{ pasajero.telefono }}</span>{% endif %}
+            {% if pasajero.correo %}<span class="d-block"><i class="bi bi-envelope" aria-hidden="true"></i> {{ pasajero.correo }}</span>{% endif %}
+          {% else %}
+            <span class="text-secondary">Sin datos</span>
+          {% endif %}
+        </td>
+        <td class="text-center">{{ pasajero.total_estadias }}</td>
+        <td>{{ pasajero.ultima_estadia|date:"d/m/Y"|default:"—" }}</td>
+        <td>
+          {% if pasajero.hospedado %}
+          <span class="estado estado-ocupada">Hospedado</span>
+          {% else %}
+          <span class="estado estado-vacante">No hospedado</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="vacio py-4" data-sin-resultados role="status" hidden>Ningún pasajero coincide con la búsqueda.</p>
+</div>
+{% else %}
+<div class="vacio">
+  <i class="bi bi-person-vcard" aria-hidden="true"></i>
+  <p class="mb-0">Todavía no hay pasajeros registrados. Se agregan al registrar un hospedaje.</p>
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/pasajeros.js' %}"></script>{% endblock %}

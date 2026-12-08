@@ -1,0 +1,133 @@
+{% extends 'base.html' %}
+{% block titulo %}{{ pasajero.nombre }}{% endblock %}
+{% block contenido %}
+<nav aria-label="Ruta de navegación">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'pasajeros:lista' %}">Historial de pasajeros</a></li>
+    <li class="breadcrumb-item active" aria-current="page">{{ pasajero.nombre }}</li>
+  </ol>
+</nav>
+
+<header class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+  <div>
+    <h1 class="mb-1">{{ pasajero.nombre }}</h1>
+    <p class="text-secondary mb-0">RUT {{ pasajero.rut }}</p>
+  </div>
+  {% if estadia_actual %}
+  <span class="estado estado-ocupada fs-6">Hospedado en habitación N° {{ estadia_actual.habitacion.numero|stringformat:'d' }}</span>
+  {% else %}
+  <span class="estado estado-vacante fs-6">No hospedado</span>
+  {% endif %}
+</header>
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-5">
+    <section class="panel h-100" aria-labelledby="titulo-datos">
+      <h2 id="titulo-datos" class="h5 mb-3">Datos del pasajero</h2>
+      <dl class="row mb-0">
+        <dt class="col-sm-5 text-secondary fw-normal">Nombre</dt>
+        <dd class="col-sm-7">{{ pasajero.nombre }}</dd>
+        <dt class="col-sm-5 text-secondary fw-normal">RUT</dt>
+        <dd class="col-sm-7">{{ pasajero.rut }}</dd>
+        <dt class="col-sm-5 text-secondary fw-normal">Teléfono</dt>
+        <dd class="col-sm-7">{{ pasajero.telefono|default:"Sin registrar" }}</dd>
+        <dt class="col-sm-5 text-secondary fw-normal">Correo</dt>
+        <dd class="col-sm-7 text-break">{{ pasajero.correo|default:"Sin registrar" }}</dd>
+        <dt class="col-sm-5 text-secondary fw-normal">Consentimiento</dt>
+        <dd class="col-sm-7 mb-0">
+          {% if pasajero.documento %}
+          <span class="text-vacante"><i class="bi bi-file-earmark-check" aria-hidden="true"></i> Emitido el {{ pasajero.documento.fecha_emision|date:"d/m/Y" }}</span>
+          {% else %}
+          <span class="text-secondary"><i class="bi bi-file-earmark" aria-hidden="true"></i> Sin generar</span>
+          {% endif %}
+        </dd>
+      </dl>
+    </section>
+  </div>
+
+  <div class="col-lg-7">
+    <section class="panel h-100" aria-labelledby="titulo-estadias">
+      <h2 id="titulo-estadias" class="h5 mb-3">Resumen de estadías</h2>
+      <div class="row g-3">
+        <div class="col-4">
+          <small class="text-secondary d-block">Estadías</small>
+          <strong class="fs-3">{{ total_estadias }}</strong>
+        </div>
+        <div class="col-4">
+          <small class="text-secondary d-block">Días hospedado</small>
+          <strong class="fs-3">{{ dias_hospedado }}</strong>
+        </div>
+        <div class="col-4">
+          <small class="text-secondary d-block">Como responsable</small>
+          <strong class="fs-3">{{ veces_responsable }}</strong>
+        </div>
+      </div>
+      {% if estadia_actual %}
+      <div class="border-top mt-3 pt-3">
+        <small class="text-secondary d-block mb-1">Estadía actual</small>
+        <p class="mb-0">
+          Habitación <strong>N° {{ estadia_actual.habitacion.numero|stringformat:'d' }}</strong>
+          hasta el <strong>{{ estadia_actual.hospedaje.fecha_salida|date:"d/m/Y H:i" }}</strong>
+          · <a href="{% url 'hospedaje:detalle' estadia_actual.hospedaje.pk %}">Ver hospedaje N° {{ estadia_actual.hospedaje.pk }}</a>
+        </p>
+      </div>
+      {% endif %}
+    </section>
+  </div>
+</div>
+
+<section aria-labelledby="titulo-historial">
+  <h2 id="titulo-historial" class="titulo-seccion h4 mb-3">Historial de hospedajes</h2>
+  {% if historial %}
+  <div class="table-responsive panel p-0">
+    <table class="table table-hover align-middle mb-0">
+      <caption class="visually-hidden">Hospedajes del pasajero, del más reciente al más antiguo</caption>
+      <thead>
+        <tr>
+          <th scope="col">Hospedaje</th>
+          <th scope="col">Habitación</th>
+          <th scope="col">Ingreso</th>
+          <th scope="col">Salida</th>
+          <th scope="col" class="text-center">Días</th>
+          <th scope="col">Rol</th>
+          <th scope="col">Estado</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for fila in historial %}
+        <tr>
+          <td><a class="fw-semibold text-decoration-none" href="{% url 'hospedaje:detalle' fila.hospedaje.pk %}">N° {{ fila.hospedaje.pk }}</a></td>
+          <td>N° {{ fila.habitacion.numero|stringformat:'d' }} <small class="text-secondary">· {{ fila.habitacion.get_orientacion_display }}</small></td>
+          {% if fila.hospedaje.pago_id %}
+          <td>{{ fila.hospedaje.fecha_ingreso|date:"d/m/Y" }}</td>
+          <td>{{ fila.hospedaje.fecha_salida|date:"d/m/Y" }}</td>
+          {% else %}
+          <td class="text-secondary small">Sin check-in</td>
+          <td class="text-secondary small">—</td>
+          {% endif %}
+          <td class="text-center">{{ fila.hospedaje.dias_estadia }}</td>
+          <td>
+            {% if fila.es_responsable %}
+            <span class="badge text-bg-info">Responsable</span>
+            {% else %}
+            <span class="small text-secondary">Acompañante de {{ fila.responsable.nombre }}</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if fila.estado == 'ACTIVA' %}<span class="badge text-bg-success">Hospedado</span>
+            {% elif fila.estado == 'FINALIZADA' %}<span class="badge text-bg-secondary">Finalizado</span>
+            {% else %}<span class="badge text-bg-danger">Anulado</span>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="vacio panel">
+    <i class="bi bi-calendar-x" aria-hidden="true"></i>
+    <p class="mb-0">Este pasajero no tiene hospedajes registrados.</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,72 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block titulo %}Pasajeros hospedados{% endblock %}
+{% block contenido %}
+<header class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+  <div>
+    <h1 class="mb-1">Pasajeros hospedados</h1>
+    <p class="text-secondary mb-0">Pasajeros con check-in realizado que se encuentran actualmente en el hotel.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-primary btn-lg" href="{% url 'pasajeros:lista' %}"><i class="bi bi-clock-history" aria-hidden="true"></i> Historial de pasajeros</a>
+    {% if user.rol == 'RECEPCIONISTA' %}
+    <a class="btn btn-primary btn-lg" href="{% url 'hospedaje:registrar' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Registrar hospedaje</a>
+    {% endif %}
+  </div>
+</header>
+
+<dl class="resumen mb-4">
+  <div><dt>Pasajeros hospedados</dt><dd>{{ total_hospedados }}</dd></div>
+  <div><dt>Hospedajes activos</dt><dd>{{ total_hospedajes }}</dd></div>
+  <div><dt>Habitaciones ocupadas</dt><dd class="text-ocupada">{{ habitaciones_ocupadas }}</dd></div>
+  <div><dt>Salidas hoy</dt><dd>{{ salidas_hoy }}</dd></div>
+</dl>
+
+{% if hospedados %}
+<form class="row g-2 mb-3" data-filtro-tabla="tabla-hospedados" role="search">
+  <div class="col-12 col-md-6">
+    <label class="visually-hidden" for="filtro-hospedados">Buscar por RUT, nombre o habitación</label>
+    <input class="form-control" type="search" id="filtro-hospedados" placeholder="Buscar por RUT, nombre o habitación" autocomplete="off">
+  </div>
+</form>
+
+<div class="table-responsive panel p-0 mb-4">
+  <table class="table table-hover align-middle mb-0" id="tabla-hospedados">
+    <caption class="visually-hidden">Pasajeros hospedados actualmente</caption>
+    <thead>
+      <tr>
+        <th scope="col">Pasajero</th>
+        <th scope="col">RUT</th>
+        <th scope="col">Habitación</th>
+        <th scope="col">Ingreso</th>
+        <th scope="col">Salida</th>
+        <th scope="col" class="text-end">Hospedaje</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for fila in hospedados %}
+      <tr data-busqueda="{{ fila.pasajero.rut }} {{ fila.pasajero.nombre|lower }} {{ fila.habitacion.numero|stringformat:'d' }}">
+        <td>
+          <a class="fw-semibold text-decoration-none" href="{% url 'pasajeros:detalle' fila.pasajero.rut %}">{{ fila.pasajero.nombre }}</a>
+          {% if fila.es_responsable %}<span class="badge text-bg-info ms-1">Responsable</span>{% endif %}
+        </td>
+        <td>{{ fila.pasajero.rut }}</td>
+        <td>N° {{ fila.habitacion.numero|stringformat:'d' }} <small class="text-secondary">· {{ fila.habitacion.get_orientacion_display }}</small></td>
+        <td>{{ fila.hospedaje.fecha_ingreso|date:"d/m/Y H:i" }}</td>
+        <td>{{ fila.hospedaje.fecha_salida|date:"d/m/Y H:i" }}</td>
+        <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{% url 'hospedaje:detalle' fila.hospedaje.pk %}">N° {{ fila.hospedaje.pk }}</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="vacio py-4" data-sin-resultados role="status" hidden>Ningún pasajero coincide con la búsqueda.</p>
+</div>
+{% else %}
+<div class="vacio panel mb-4">
+  <i class="bi bi-moon-stars" aria-hidden="true"></i>
+  <p class="mb-0">No hay pasajeros hospedados en este momento.</p>
+</div>
+{% endif %}
+
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/pasajeros.js' %}"></script>{% endblock %}

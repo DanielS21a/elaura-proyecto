@@ -1,0 +1,209 @@
+from django.test import TestCase
+from django.urls import reverse
+
+from habitaciones.models import Habitacion
+from pagos.models import Pago
+from pasajeros.models import Pasajero, Responsable
+from usuarios.models import Usuario
+
+from .models import Hospedaje
+from .views import SESION_SOLICITUD
+
+
+class PagoYCheckinTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.gerente = Usuario.objects.create_user('gerente', nombre='Gerente', rol=Usuario.Rol.GERENTE)
+        cls.recepcionista = Usuario.objects.create_user(
+            'recepcion', nombre='Recepción', rol=Usuario.Rol.RECEPCIONISTA
+        )
+        cls.habitacion = Habitacion.objects.create(
+            numero=201, capacidad=2, orientacion='MAR', registrada_por=cls.gerente
+        )
+        cls.url_registrar = reverse('hospedaje:registrar')
+        cls.url_pago = reverse('hospedaje:pago')
+        cls.url_consentimientos = reverse('hospedaje:consentimientos')
+
+    def setUp(self):
+        self.client.force_login(self.recepcionista)
+
+    def enviar_paso_2(self, **cambios):
+        datos = {
+            'paso': '2', 'cantidad_pasajeros': 2, 'dias_estadia': 3, 'responsable': '0',
+            'rut_0': '11.111.111-1', 'nombre_0': 'Ana Pérez', 'telefono_0': '+56911111111',
+            'correo_0': 'ana@correo.cl', 'habitacion_0': self.habitacion.pk,
+            'rut_1': '22222222-2', 'nombre_1': 'Luis Soto', 'telefono_1': '', 'correo_1': '',
+            'habitacion_1': self.habitacion.pk,
+            **cambios,
+        }
+        return self.client.post(self.url_registrar, datos)
+
+    def pagar(self, generar_consentimientos=True, **cambios):
+        if generar_consentimientos:
+            self.client.get(self.url_consentimientos)
+        datos = {
+            'accion': 'pagar', 'medio': 'DEBITO', 'acepta_precio': 'on', 'consentimiento_firmado': 'on',
+            **cambios,
+        }
+        return self.client.post(self.url_pago, datos)
+
+    def test_paso_2_no_guarda_nada_y_lleva_al_pago(self):
+        respuesta = self.enviar_paso_2()
+        self.assertRedirects(respuesta, self.url_pago)
+        self.assertFalse(Hospedaje.objects.exists())
+        self.assertFalse(Pasajero.objects.exists())
+        self.habitacion.refresh_from_db()
+        self.assertTrue(self.habitacion.esta_vacante())
+        self.assertEqual(self.client.session[SESION_SOLICITUD]['rut_responsable'], '11111111-1')
+
+    def test_pantalla_de_pago_muestra_el_total(self):
+        self.enviar_paso_2()
+        respuesta = self.client.get(self.url_pago)
+        self.assertEqual(respuesta.context['costo_total'], 2 * 3 * 20000)
+        self.assertContains(respuesta, '$120.000')
+
+    def test_pagar_registra_hospedaje_pago_consentimientos_y_checkin(self):
+        self.enviar_paso_2()
+        respuesta = self.pagar(monto='1')  # un monto enviado por el cliente se ignora
+        hospedaje = Hospedaje.objects.get()
+        self.assertRedirects(respuesta, reverse('hospedaje:detalle', args=[hospedaje.pk]))
+        self.assertEqual(hospedaje.estado, Hospedaje.Estado.ACTIVA)
+        self.assertEqual(hospedaje.pago.monto, 120000)
+        self.assertEqual(hospedaje.pago.medio, Pago.Medio.DEBITO)
+        self.assertEqual(hospedaje.responsable.pasajero_id, '11111111-1')
+        self.assertEqual(Pasajero.objects.filter(documento__isnull=False).count(), 2)
+        self.assertEqual(Pasajero.objects.get(rut='11111111-1').correo, 'ana@correo.cl')
+        self.habitacion.refresh_from_db()
+        self.assertFalse(self.habitacion.esta_vacante())
+        self.assertNotIn(SESION_SOLICITUD, self.client.session)
+
+    def test_sin_aceptar_precio_ni_consentimiento_no_se_registra(self):
+        self.enviar_paso_2()
+        self.client.get(self.url_consentimientos)
+        respuesta = self.client.post(self.url_pago, {'accion': 'pagar', 'medio': 'EFECTIVO'})
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertTrue(respuesta.context['form'].errors)
+        self.assertFalse(Hospedaje.objects.exists())
+
+    def test_cliente_no_paga_anula_sin_guardar_nada(self):
+        self.enviar_paso_2()
+        respuesta = self.client.post(self.url_pago, {'accion': 'anular'}, follow=True)
+        self.assertRedirects(respuesta, self.url_registrar)
+        self.assertContains(respuesta, 'Hospedaje anulado')
+        self.assertFalse(Hospedaje.objects.exists())
+        self.assertFalse(Pago.objects.exists())
+        self.assertNotIn(SESION_SOLICITUD, self.client.session)
+
+    def test_sin_solicitud_en_curso_vuelve_al_registro(self):
+        self.assertRedirects(self.client.get(self.url_pago), self.url_registrar)
+
+    def test_habitacion_tomada_antes_de_pagar_no_registra_nada(self):
+        self.enviar_paso_2()
+        Habitacion.objects.filter(pk=self.habitacion.pk).update(estado='OCUPADA')
+        respuesta = self.pagar()
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, 'ya no está vacante')
+        self.assertFalse(Hospedaje.objects.exists())
+        self.assertFalse(Pasajero.objects.exists())
+
+    def test_paso_2_con_datos_invalidos_muestra_error(self):
+        respuesta = self.enviar_paso_2(correo_0='no-es-correo')
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, 'El correo de Ana Pérez no es válido.')
+        self.assertNotIn(SESION_SOLICITUD, self.client.session)
+
+    def test_editar_desde_el_pago_recupera_los_datos(self):
+        self.enviar_paso_2()
+        respuesta = self.client.get(self.url_registrar + '?editar=1')
+        self.assertEqual(respuesta.context['paso'], 2)
+        self.assertEqual(respuesta.context['filas_pasajeros'][1]['nombre'], 'Luis Soto')
+
+    def test_pasajero_existente_se_reutiliza(self):
+        Pasajero.objects.create(rut='22222222-2', nombre='Luis Soto', telefono='+56922222222')
+        self.enviar_paso_2()
+        self.pagar()
+        self.assertEqual(Pasajero.objects.count(), 2)
+        # Si no se ingresa un teléfono nuevo, se conserva el que ya tenía.
+        self.assertEqual(Pasajero.objects.get(rut='22222222-2').telefono, '+56922222222')
+
+    def test_no_se_puede_pagar_sin_generar_los_consentimientos(self):
+        self.enviar_paso_2()
+        respuesta = self.pagar(generar_consentimientos=False)
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, 'debes generar e imprimir los consentimientos')
+        self.assertFalse(Hospedaje.objects.exists())
+
+    def test_consentimientos_se_generan_antes_del_pago_sin_guardar_nada(self):
+        self.enviar_paso_2()
+        respuesta = self.client.get(self.url_consentimientos)
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(len(respuesta.context['documentos']), 2)
+        for texto in ('Ana Pérez', '11111111-1', 'Luis Soto', '22222222-2', 'Se asigna al registrar el pago'):
+            self.assertContains(respuesta, texto)
+        self.assertFalse(Hospedaje.objects.exists())
+        self.assertFalse(Pasajero.objects.exists())
+        self.assertIsNotNone(self.client.get(self.url_pago).context['consentimientos_generados'])
+
+    def test_editar_los_pasajeros_obliga_a_generar_de_nuevo_los_consentimientos(self):
+        self.enviar_paso_2()
+        self.client.get(self.url_consentimientos)
+        self.enviar_paso_2(nombre_1='Luis Soto Díaz')
+        self.assertIsNone(self.client.get(self.url_pago).context['consentimientos_generados'])
+
+    def test_consentimientos_sin_solicitud_vuelve_al_registro(self):
+        self.assertRedirects(self.client.get(self.url_consentimientos), self.url_registrar)
+
+    def test_reimprimir_consentimientos_de_un_hospedaje_pagado(self):
+        self.enviar_paso_2()
+        self.pagar()
+        hospedaje = Hospedaje.objects.get()
+        respuesta = self.client.get(reverse('hospedaje:consentimientos_hospedaje', args=[hospedaje.pk]))
+        folios = {d['folio'] for d in respuesta.context['documentos']}
+        self.assertEqual(folios, set(Pasajero.objects.values_list('documento_id', flat=True)))
+        self.assertNotContains(respuesta, 'Se asigna al registrar el pago')
+
+    def test_hospedaje_sin_pago_no_tiene_consentimientos(self):
+        hospedaje = Hospedaje.objects.create(
+            fecha_ingreso='2026-12-01T12:00Z', fecha_salida='2026-12-02T12:00Z', dias_estadia=1,
+            responsable=Responsable.objects.create(
+                pasajero=Pasajero.objects.create(rut='11111111-1', nombre='Ana Pérez')
+            ),
+            registrada_por=self.recepcionista, estado='ANULADA', eliminada=True,
+        )
+        respuesta = self.client.get(reverse('hospedaje:consentimientos_hospedaje', args=[hospedaje.pk]))
+        self.assertEqual(respuesta.status_code, 404)
+
+
+class BuscarPasajeroTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.recepcionista = Usuario.objects.create_user(
+            'recepcion', nombre='Recepción', rol=Usuario.Rol.RECEPCIONISTA
+        )
+        Pasajero.objects.create(rut='11111111-1', nombre='Ana Pérez', telefono='+569111', correo='ana@correo.cl')
+        cls.url = reverse('hospedaje:buscar_pasajero')
+
+    def setUp(self):
+        self.client.force_login(self.recepcionista)
+
+    def test_devuelve_los_datos_del_pasajero_existente(self):
+        datos = self.client.get(self.url, {'rut': '11.111.111-1'}).json()
+        self.assertTrue(datos['encontrado'])
+        self.assertEqual(
+            (datos['rut'], datos['nombre'], datos['telefono'], datos['correo'], datos['estadias']),
+            ('11111111-1', 'Ana Pérez', '+569111', 'ana@correo.cl', 0),
+        )
+
+    def test_pasajero_nuevo_devuelve_rut_normalizado(self):
+        datos = self.client.get(self.url, {'rut': '22.222.222-2'}).json()
+        self.assertFalse(datos['encontrado'])
+        self.assertEqual(datos['rut'], '22222222-2')
+
+    def test_rut_invalido_responde_400(self):
+        respuesta = self.client.get(self.url, {'rut': '11111111-2'})
+        self.assertEqual(respuesta.status_code, 400)
+        self.assertIn('dígito verificador', respuesta.json()['error'])
+
+    def test_sin_sesion_no_responde_datos(self):
+        self.client.logout()
+        self.assertEqual(self.client.get(self.url, {'rut': '11111111-1'}).status_code, 302)

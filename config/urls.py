@@ -9,5 +9,7 @@ urlpatterns = [
     path('', HomeView.as_view(), name='inicio'),
     path('habitaciones/', include('habitaciones.urls')),
     path('hospedaje/', include('hospedaje.urls')),
+    path('pasajeros/', include('pasajeros.urls')),
+    path('pagos/', include('pagos.urls')),
     path('usuarios/', include('usuarios.urls')),
 ]

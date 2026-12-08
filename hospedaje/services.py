@@ -7,6 +7,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
 from django.db import transaction
 from django.utils import timezone
 
@@ -110,10 +111,13 @@ def calcular_costo(n_pasajeros, dias_estadia):
     return n_pasajeros * dias_estadia * settings.TARIFA_POR_PASAJERO_DIA
 
 
-# Registra un hospedaje con sus habitaciones y pasajeros, y deja las habitaciones ocupadas.
+LARGO_MAXIMO_TELEFONO = 20
+
+
+# Normaliza y valida los datos de la solicitud sin guardar nada.
 # asignaciones = [{'habitacion_id': 1, 'pasajeros': [{'rut': ..., 'nombre': ..., 'telefono': ..., 'correo': ...}]}]
-@transaction.atomic
-def registrar_hospedaje(recepcionista, dias_estadia, asignaciones, rut_responsable):
+# Devuelve (asignaciones normalizadas, rut del responsable normalizado).
+def _normalizar_solicitud(dias_estadia, asignaciones, rut_responsable):
     if dias_estadia < 1:
         raise ValidationError('Los días de estadía deben ser al menos 1.')
 
@@ -122,18 +126,33 @@ def registrar_hospedaje(recepcionista, dias_estadia, asignaciones, rut_responsab
 
     rut_responsable = normalizar_y_validar_rut(rut_responsable)
 
-    # Se normalizan los RUT y se revisa que no haya repetidos.
     ruts = []
     ids_habitaciones = []
+    normalizadas = []
     for asignacion in asignaciones:
         ids_habitaciones.append(asignacion['habitacion_id'])
+        pasajeros = []
         for datos in asignacion['pasajeros']:
-            datos['rut'] = normalizar_y_validar_rut(datos['rut'])
-            if datos['rut'] in ruts:
+            rut = normalizar_y_validar_rut(datos.get('rut', ''))
+            nombre = (datos.get('nombre') or '').strip()
+            telefono = (datos.get('telefono') or '').strip()
+            correo = (datos.get('correo') or '').strip()
+
+            if rut in ruts:
                 raise ValidationError('Un pasajero no puede repetirse en el hospedaje.')
-            if not datos.get('nombre'):
+            if not nombre:
                 raise ValidationError('Todos los pasajeros deben tener nombre.')
-            ruts.append(datos['rut'])
+            if len(telefono) > LARGO_MAXIMO_TELEFONO:
+                raise ValidationError(f'El teléfono de {nombre} es demasiado largo.')
+            if correo:
+                try:
+                    validate_email(correo)
+                except ValidationError:
+                    raise ValidationError(f'El correo de {nombre} no es válido.')
+
+            ruts.append(rut)
+            pasajeros.append({'rut': rut, 'nombre': nombre, 'telefono': telefono, 'correo': correo})
+        normalizadas.append({'habitacion_id': asignacion['habitacion_id'], 'pasajeros': pasajeros})
 
     if len(ids_habitaciones) != len(set(ids_habitaciones)):
         raise ValidationError('Una habitación no puede asignarse dos veces.')
@@ -142,29 +161,47 @@ def registrar_hospedaje(recepcionista, dias_estadia, asignaciones, rut_responsab
     if rut_responsable not in ruts:
         raise ValidationError('El responsable debe estar entre los pasajeros del hospedaje.')
 
-    # Se bloquean las habitaciones para que nadie más las tome al mismo tiempo.
-    habitaciones = Habitacion.objects.select_for_update().filter(
-        id__in=ids_habitaciones,
-        eliminada=False,
-    )
-    habitaciones_por_id = {}
-    for habitacion in habitaciones:
-        habitaciones_por_id[habitacion.id] = habitacion
+    return normalizadas, rut_responsable
+
+
+# Revisa que cada habitación exista, esté vacante y no supere su capacidad. Devuelve {id: Habitacion}.
+def _verificar_habitaciones(consulta, asignaciones):
+    ids_habitaciones = [a['habitacion_id'] for a in asignaciones]
+    habitaciones_por_id = {
+        h.id: h for h in consulta.filter(id__in=ids_habitaciones, eliminada=False)
+    }
 
     if len(habitaciones_por_id) != len(ids_habitaciones):
         raise ValidationError('Alguna habitación no existe o fue eliminada.')
 
-    # Cada habitación debe estar vacante y no superar su capacidad máxima.
     for asignacion in asignaciones:
         habitacion = habitaciones_por_id[asignacion['habitacion_id']]
         if habitacion.estado != Habitacion.Disponibilidad.VACANTE:
-            raise ValidationError(f'La habitación {habitacion.numero} no está vacante.')
+            raise ValidationError(f'La habitación {habitacion.numero} ya no está vacante.')
         if len(asignacion['pasajeros']) < 1 or len(asignacion['pasajeros']) > habitacion.capacidad:
             raise ValidationError(
                 f'La habitación {habitacion.numero} admite entre 1 y {habitacion.capacidad} pasajero(s).'
             )
 
-    # Se crea o actualiza cada pasajero.
+    return habitaciones_por_id
+
+
+# Valida la solicitud completa antes de pasar al pago, sin guardar nada ni retener habitaciones.
+def validar_solicitud(dias_estadia, asignaciones, rut_responsable):
+    asignaciones, rut_responsable = _normalizar_solicitud(dias_estadia, asignaciones, rut_responsable)
+    _verificar_habitaciones(Habitacion.objects.all(), asignaciones)
+    return asignaciones, rut_responsable
+
+
+# Registra un hospedaje con sus habitaciones y pasajeros, y deja las habitaciones ocupadas.
+@transaction.atomic
+def registrar_hospedaje(recepcionista, dias_estadia, asignaciones, rut_responsable):
+    asignaciones, rut_responsable = _normalizar_solicitud(dias_estadia, asignaciones, rut_responsable)
+
+    # Se bloquean las habitaciones para que nadie más las tome al mismo tiempo.
+    habitaciones_por_id = _verificar_habitaciones(Habitacion.objects.select_for_update(), asignaciones)
+
+    # RN06: se recupera o se crea cada pasajero, actualizando sus datos de contacto.
     pasajeros_por_rut = {}
     for asignacion in asignaciones:
         for datos in asignacion['pasajeros']:
@@ -173,9 +210,9 @@ def registrar_hospedaje(recepcionista, dias_estadia, asignaciones, rut_responsab
                 defaults={'nombre': datos['nombre']},
             )
             pasajero.nombre = datos['nombre']
-            if datos.get('telefono'):
+            if datos['telefono']:
                 pasajero.telefono = datos['telefono']
-            if datos.get('correo'):
+            if datos['correo']:
                 pasajero.correo = datos['correo']
             pasajero.save()
             pasajeros_por_rut[datos['rut']] = pasajero
@@ -188,7 +225,7 @@ def registrar_hospedaje(recepcionista, dias_estadia, asignaciones, rut_responsab
         fecha_ingreso=ahora,
         fecha_salida=ahora + timedelta(days=dias_estadia),
         dias_estadia=dias_estadia,
-        costo_total=calcular_costo(len(ruts), dias_estadia),
+        costo_total=calcular_costo(len(pasajeros_por_rut), dias_estadia),
         responsable=responsable,
         registrada_por=recepcionista,
     )
@@ -220,7 +257,7 @@ def generar_consentimientos(hospedaje):
 
 # Registra el pago del hospedaje y hace el check-in fijando las fechas de ingreso y salida.
 @transaction.atomic
-def registrar_pago_y_checkin(hospedaje, recepcionista):
+def registrar_pago_y_checkin(hospedaje, recepcionista, medio=Pago.Medio.EFECTIVO):
     # Se vuelve a leer el hospedaje bloqueándolo, para ver su estado real.
     hospedaje = Hospedaje.objects.select_for_update().get(pk=hospedaje.pk)
 
@@ -230,12 +267,16 @@ def registrar_pago_y_checkin(hospedaje, recepcionista):
     if hospedaje.pago is not None:
         raise ValidationError('El hospedaje ya tiene un pago registrado.')
 
+    if medio not in Pago.Medio.values:
+        raise ValidationError('El medio de pago no es válido.')
+
     pasajeros = Pasajero.objects.filter(detalles__hospedaje=hospedaje).distinct()
     for pasajero in pasajeros:
         if pasajero.documento is None:
             raise ValidationError('Todos los pasajeros deben tener su consentimiento generado.')
 
-    pago = Pago.objects.create(monto=hospedaje.costo_total)
+    # El monto sale del costo guardado en el servidor, nunca de lo que envía el formulario.
+    pago = Pago.objects.create(monto=hospedaje.costo_total, medio=medio)
 
     hospedaje.pago = pago
     hospedaje.fecha_ingreso = timezone.now()
@@ -245,24 +286,11 @@ def registrar_pago_y_checkin(hospedaje, recepcionista):
     return hospedaje
 
 
-# Anula un hospedaje sin pago (RN11) y deja sus habitaciones vacantes.
+# RN08 y RN09: el hospedaje solo se guarda si se paga en el momento.
+# Registra el hospedaje, genera los consentimientos, registra el pago y hace el check-in en una
+# sola transacción: si algo falla, no queda nada guardado y las habitaciones siguen vacantes.
 @transaction.atomic
-def anular_hospedaje(hospedaje):
-    hospedaje = Hospedaje.objects.select_for_update().get(pk=hospedaje.pk)
-
-    if hospedaje.pago is not None:
-        raise ValidationError('No se puede anular un hospedaje que ya tiene pago.')
-
-    if hospedaje.estado != Hospedaje.Estado.ACTIVA:
-        raise ValidationError('Solo se puede anular un hospedaje activo.')
-
-    hospedaje.eliminada = True
-    hospedaje.estado = Hospedaje.Estado.ANULADA
-    hospedaje.save()
-
-    for detalle in hospedaje.detalles.all():
-        habitacion = detalle.habitacion
-        habitacion.estado = Habitacion.Disponibilidad.VACANTE
-        habitacion.save()
-
-    return hospedaje
+def concretar_hospedaje(recepcionista, dias_estadia, asignaciones, rut_responsable, medio):
+    hospedaje = registrar_hospedaje(recepcionista, dias_estadia, asignaciones, rut_responsable)
+    generar_consentimientos(hospedaje)
+    return registrar_pago_y_checkin(hospedaje, recepcionista, medio)

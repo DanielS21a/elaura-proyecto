@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load static %}
 {% block titulo %}Registrar hospedaje{% endblock %}
 {% block contenido %}
 <nav aria-label="Ruta de navegación">
@@ -12,9 +13,9 @@
   <h1 class="mb-1">Registrar hospedaje</h1>
   <p class="text-secondary mb-4">
     {% if paso == 1 %}
-      Paso 1 de 2: ingresa la cantidad de pasajeros y los días de estadía para proponer habitaciones.
+      Paso 1 de 3: ingresa la cantidad de pasajeros y los días de estadía para proponer habitaciones.
     {% else %}
-      Paso 2 de 2: revisa las habitaciones vacantes, ingresa los pasajeros y elige al responsable.
+      Paso 2 de 3: busca a cada pasajero por RUT, asigna su habitación y elige al responsable. En el paso 3 se registra el pago.
     {% endif %}
   </p>
 
@@ -73,7 +74,7 @@
       </div>
     </div>
 
-    <form method="post" class="panel" novalidate>
+    <form method="post" class="panel" novalidate data-url-buscar="{% url 'hospedaje:buscar_pasajero' %}">
       {% csrf_token %}
       <input type="hidden" name="paso" value="2">
       <input type="hidden" name="cantidad_pasajeros" value="{{ cantidad_pasajeros }}">
@@ -101,104 +102,73 @@
         {% endfor %}
       </div>
 
-      <h2 class="h5 mb-3">2. Datos de los pasajeros y responsable</h2>
-      <div class="table-responsive">
-        <table class="table align-middle">
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>RUT</th>
-              <th>Nombre completo</th>
-              <th>Habitación</th>
-              <th class="text-center">Responsable</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for fila in filas_pasajeros %}
-              <tr>
-                <td>{{ fila.numero }}</td>
-                <td>
-                  <input
-                    type="text"
-                    class="form-control campo-rut"
-                    name="rut_{{ fila.indice }}"
-                    value="{{ fila.rut }}"
-                    placeholder="Ej.: 12345678-9"
-                    maxlength="12"
-                    data-indice="{{ fila.indice }}"
-                    required
-                  >
-                </td>
-                <td>
-                  <input
-                    type="text"
-                    class="form-control"
-                    name="nombre_{{ fila.indice }}"
-                    id="nombre_{{ fila.indice }}"
-                    value="{{ fila.nombre }}"
-                    placeholder="Ej.: Ana Pérez"
-                    maxlength="120"
-                    required
-                  >
-                </td>
-                <td>
-                  <select class="form-select" name="habitacion_{{ fila.indice }}">
-                    <option value="">Seleccionar...</option>
-                    {% for habitacion in habitaciones_vacantes %}
-                      <option value="{{ habitacion.id }}" {% if fila.habitacion_id == habitacion.id %}selected{% endif %}>
-                        Hab. {{ habitacion.numero }} (cap. {{ habitacion.capacidad }})
-                      </option>
-                    {% endfor %}
-                  </select>
-                </td>
-                <td class="text-center">
-                  <input
-                    class="form-check-input"
-                    type="radio"
-                    name="responsable"
-                    value="{{ fila.indice }}"
-                    aria-label="Seleccionar pasajero {{ fila.numero }} como responsable"
-                    {% if fila.indice == responsable_indice %}checked{% endif %}
-                  >
-                </td>
-              </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
+      <h2 class="h5 mb-1">2. Pasajeros y responsable</h2>
+      <p class="text-secondary small mb-3">
+        Ingresa el RUT y presiona <strong>Buscar</strong>: si el pasajero ya se hospedó antes, se cargan sus datos para reutilizarlos.
+      </p>
+
+      {% for fila in filas_pasajeros %}
+      <fieldset class="border rounded p-3 mb-3" data-pasajero data-indice="{{ fila.indice }}">
+        <legend class="float-none w-auto fs-6 fw-semibold px-2 mb-0">Pasajero {{ fila.numero }}</legend>
+        <div class="row g-3">
+          <div class="col-md-5">
+            <label class="form-label small" for="rut_{{ fila.indice }}">RUT</label>
+            <div class="input-group">
+              <input type="text" class="form-control campo-rut" id="rut_{{ fila.indice }}" name="rut_{{ fila.indice }}"
+                     value="{{ fila.rut }}" placeholder="Ej.: 12345678-9" maxlength="12" autocomplete="off"
+                     aria-describedby="estado_rut_{{ fila.indice }}" required>
+              <button class="btn btn-outline-primary" type="button" data-buscar-rut>
+                <i class="bi bi-search" aria-hidden="true"></i> Buscar
+              </button>
+            </div>
+            <div class="form-text" id="estado_rut_{{ fila.indice }}" data-estado-rut aria-live="polite"></div>
+          </div>
+          <div class="col-md-7">
+            <label class="form-label small" for="nombre_{{ fila.indice }}">Nombre completo</label>
+            <input type="text" class="form-control" id="nombre_{{ fila.indice }}" name="nombre_{{ fila.indice }}"
+                   value="{{ fila.nombre }}" placeholder="Ej.: Ana Pérez" maxlength="120" data-campo="nombre" required>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small" for="telefono_{{ fila.indice }}">Teléfono <span class="fw-normal text-secondary">(opcional)</span></label>
+            <input type="tel" class="form-control" id="telefono_{{ fila.indice }}" name="telefono_{{ fila.indice }}"
+                   value="{{ fila.telefono }}" placeholder="Ej.: +56 9 1234 5678" maxlength="20" data-campo="telefono">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small" for="correo_{{ fila.indice }}">Correo <span class="fw-normal text-secondary">(opcional)</span></label>
+            <input type="email" class="form-control" id="correo_{{ fila.indice }}" name="correo_{{ fila.indice }}"
+                   value="{{ fila.correo }}" placeholder="Ej.: ana@correo.cl" maxlength="254" data-campo="correo">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small" for="habitacion_{{ fila.indice }}">Habitación</label>
+            <select class="form-select" id="habitacion_{{ fila.indice }}" name="habitacion_{{ fila.indice }}">
+              <option value="">Seleccionar...</option>
+              {% for habitacion in habitaciones_vacantes %}
+                <option value="{{ habitacion.id }}" {% if fila.habitacion_id == habitacion.id %}selected{% endif %}>
+                  Hab. {{ habitacion.numero }} (cap. {{ habitacion.capacidad }})
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-12">
+            <div class="form-check">
+              <input class="form-check-input" type="radio" name="responsable" id="responsable_{{ fila.indice }}"
+                     value="{{ fila.indice }}" {% if fila.indice == responsable_indice %}checked{% endif %}>
+              <label class="form-check-label" for="responsable_{{ fila.indice }}">Es el responsable del hospedaje (paga y firma a nombre del grupo)</label>
+            </div>
+          </div>
+        </div>
+      </fieldset>
+      {% endfor %}
 
       <div class="d-flex flex-wrap gap-2 mt-4 pt-4 border-top">
         <button class="btn btn-primary" type="submit">
-          <i class="bi bi-check-lg me-1" aria-hidden="true"></i>Confirmar hospedaje
+          Continuar al pago <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
         </button>
-        <a class="btn btn-outline-secondary" href="">Volver al paso 1</a>
+        <a class="btn btn-outline-secondary" href="{% url 'hospedaje:registrar' %}">Volver al paso 1</a>
       </div>
     </form>
   {% endif %}
 </div>
 {% endblock %}
 
-{% block scripts %}
-<script>
-document.querySelectorAll('.campo-rut').forEach(function (input) {
-  input.addEventListener('blur', function () {
-    const rut = input.value.trim();
-    if (!rut) return;
-    const indice = input.dataset.indice;
-    const campoNombre = document.getElementById('nombre_' + indice);
-
-    fetch("{% url 'hospedaje:buscar_pasajero' %}?rut=" + encodeURIComponent(rut))
-      .then(function (resp) { return resp.ok ? resp.json() : null; })
-      .then(function (data) {
-        if (data && data.encontrado && campoNombre && !campoNombre.value.trim()) {
-          campoNombre.value = data.nombre;
-        }
-        if (data && data.rut) {
-          input.value = data.rut;
-        }
-      })
-      .catch(function () {});
-  });
-});
-</script>
-{% endblock %}
+{% block scripts %}<script src="{% static 'js/hospedaje.js' %}"></script>{% endblock %}

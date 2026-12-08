@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load dinero %}
 {% block titulo %}Hospedaje N° {{ hospedaje.pk }}{% endblock %}
 {% block contenido %}
 <header class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
@@ -57,7 +58,7 @@
               <ul class="list-unstyled mb-0">
                 {% for pasajero in detalle.pasajeros.all %}
                   <li>
-                    {{ pasajero.nombre }}
+                    <a class="text-decoration-none" href="{% url 'pasajeros:detalle' pasajero.rut %}">{{ pasajero.nombre }}</a>
                     <small class="text-secondary">({{ pasajero.rut }})</small>
                     {% if pasajero.rut == hospedaje.responsable.pasajero_id %}
                       <span class="badge text-bg-info">Responsable</span>
@@ -74,25 +75,41 @@
 </div>
 
 <div class="panel">
-  <h2 class="h5 mb-3">Acciones del hospedaje</h2>
+  <h2 class="h5 mb-3">Pago y consentimientos</h2>
+  {% if hospedaje.pago %}
+  <div class="row g-3 mb-3">
+    <div class="col-sm-3">
+      <small class="text-secondary d-block">N° de pago</small>
+      <strong>{{ hospedaje.pago.pk }}</strong>
+    </div>
+    <div class="col-sm-3">
+      <small class="text-secondary d-block">Fecha del pago y check-in</small>
+      <strong>{{ hospedaje.pago.fecha_hora|date:"d/m/Y H:i" }}</strong>
+    </div>
+    <div class="col-sm-3">
+      <small class="text-secondary d-block">Medio de pago</small>
+      <strong>{{ hospedaje.pago.get_medio_display }}</strong>
+    </div>
+    <div class="col-sm-3">
+      <small class="text-secondary d-block">Monto pagado</small>
+      <strong>{{ hospedaje.pago.monto|clp }}</strong>
+    </div>
+  </div>
+  <p class="small text-secondary mb-3">
+    Registrado por {{ hospedaje.registrada_por.nombre|default:hospedaje.registrada_por.username }}.
+    Todos los pasajeros cuentan con su documento de consentimiento de datos.
+  </p>
+  {% else %}
+  <p class="text-secondary">Este hospedaje no tiene pago registrado{% if hospedaje.estado == 'ANULADA' %} porque fue anulado{% endif %}.</p>
+  {% endif %}
   <div class="d-flex flex-wrap gap-2">
-    <button type="button" class="btn btn-outline-primary" disabled>
-      <i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i>Consentimientos (Próximamente)
-    </button>
-    <button type="button" class="btn btn-success" disabled>
-      <i class="bi bi-cash-coin me-1" aria-hidden="true"></i>Pagar y Check-in (Próximamente)
-    </button>
-    {% if hospedaje.estado == 'ACTIVA' and not hospedaje.pago %}
-      <form method="post" action="{% url 'hospedaje:anular' hospedaje.pk %}" onsubmit="return confirm('¿Seguro que deseas anular este hospedaje? Las habitaciones volverán a quedar vacantes.');">
-        {% csrf_token %}
-        <button type="submit" class="btn btn-outline-danger">
-          <i class="bi bi-x-circle me-1" aria-hidden="true"></i>Anular hospedaje
-        </button>
-      </form>
-    {% else %}
-      <button type="button" class="btn btn-outline-danger" disabled>
-        <i class="bi bi-x-circle me-1" aria-hidden="true"></i>Anular hospedaje
-      </button>
+    <a class="btn btn-outline-primary" href="{% url 'pagos:historial' %}">
+      <i class="bi bi-receipt me-1" aria-hidden="true"></i>Historial de pagos
+    </a>
+    {% if hospedaje.pago %}
+    <a class="btn btn-outline-primary" href="{% url 'hospedaje:consentimientos_hospedaje' hospedaje.pk %}" target="_blank" rel="noopener">
+      <i class="bi bi-printer me-1" aria-hidden="true"></i>Reimprimir consentimientos
+    </a>
     {% endif %}
   </div>
 </div>

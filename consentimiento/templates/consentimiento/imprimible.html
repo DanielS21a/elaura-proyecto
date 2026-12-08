@@ -1,0 +1,85 @@
+{% load static %}<!doctype html>
+<html lang="es-CL">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Consentimiento de datos personales · Hotel El Aura</title>
+  <link rel="icon" href="{% static 'favicon.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&family=Marcellus&display=swap">
+  <link rel="stylesheet" href="{% static 'css/consentimiento.css' %}">
+</head>
+<body>
+  <div class="barra-impresion">
+    <a href="{{ url_volver }}">&larr; {{ texto_volver }}</a>
+    <span>{{ documentos|length }} documento{{ documentos|length|pluralize }}: uno por pasajero</span>
+    <button type="button" onclick="window.print()">Imprimir</button>
+  </div>
+
+  {% for doc in documentos %}
+  <article class="hoja">
+    <header class="encabezado">
+      <div>
+        <p class="marca">Hotel El Aura</p>
+        <h1>Consentimiento para el tratamiento de datos personales</h1>
+      </div>
+      <dl class="folio">
+        <dt>Documento N°</dt>
+        <dd>{% if doc.folio %}{{ doc.folio }}{% else %}Se asigna al registrar el pago{% endif %}</dd>
+        <dt>Fecha</dt>
+        <dd>{{ doc.fecha|date:"d/m/Y H:i" }}</dd>
+      </dl>
+    </header>
+
+    <section>
+      <h2>1. Identificación del titular de los datos</h2>
+      <table class="datos">
+        <tr><th scope="row">Nombre completo</th><td>{{ doc.nombre }}</td></tr>
+        <tr><th scope="row">RUT</th><td>{{ doc.rut }}</td></tr>
+        <tr><th scope="row">Teléfono</th><td>{{ doc.telefono|default:"No informado" }}</td></tr>
+        <tr><th scope="row">Correo electrónico</th><td>{{ doc.correo|default:"No informado" }}</td></tr>
+      </table>
+    </section>
+
+    <section>
+      <h2>2. Hospedaje</h2>
+      <table class="datos">
+        <tr><th scope="row">Habitación</th><td>N° {{ doc.habitacion|stringformat:'d' }}</td></tr>
+        <tr><th scope="row">Días de estadía</th><td>{{ dias_estadia }}</td></tr>
+        <tr><th scope="row">Responsable del hospedaje</th><td>{{ responsable }}{% if doc.es_responsable %} (titular de este documento){% endif %}</td></tr>
+      </table>
+    </section>
+
+    <section>
+      <h2>3. Autorización</h2>
+      <p>
+        Yo, <strong>{{ doc.nombre }}</strong>, RUT <strong>{{ doc.rut }}</strong>, autorizo de forma libre, previa,
+        expresa e informada al Hotel El Aura para tratar los datos personales indicados en este documento,
+        de acuerdo con la Ley N° 19.628 sobre Protección de la Vida Privada y sus modificaciones, en las
+        siguientes condiciones:
+      </p>
+      <ol class="condiciones">
+        <li><strong>Datos tratados:</strong> nombre, RUT, teléfono, correo electrónico y el registro de mis estadías (fechas, habitación y pago).</li>
+        <li><strong>Finalidad:</strong> registrar el hospedaje y el check-in, identificar a los pasajeros alojados, gestionar el pago, comunicarse conmigo durante la estadía y cumplir las obligaciones legales del hotel. Los datos no se usarán para otros fines.</li>
+        <li><strong>Conservación:</strong> los datos se conservan mientras sean necesarios para estas finalidades y por los plazos que exija la ley. Después se eliminan o se anonimizan.</li>
+        <li><strong>Comunicación a terceros:</strong> los datos no se ceden ni se venden a terceros, salvo obligación legal o requerimiento de una autoridad competente.</li>
+        <li><strong>Seguridad:</strong> solo el personal autorizado del hotel accede a los datos, a través de un sistema con acceso restringido.</li>
+        <li><strong>Derechos del titular:</strong> puedo solicitar el acceso, la rectificación, la supresión y la oposición al tratamiento de mis datos, y ejercer los demás derechos que me reconoce la ley, en la recepción del hotel. Puedo revocar este consentimiento en cualquier momento, sin efecto retroactivo.</li>
+      </ol>
+    </section>
+
+    <section class="firmas">
+      <div>
+        <span class="linea"></span>
+        <p>Firma del titular</p>
+        <p class="detalle">{{ doc.nombre }} · RUT {{ doc.rut }}</p>
+      </div>
+      <div>
+        <span class="linea"></span>
+        <p>Firma de recepción</p>
+        <p class="detalle">{{ user.nombre|default:user.username }}</p>
+      </div>
+    </section>
+  </article>
+  {% endfor %}
+</body>
+</html>
