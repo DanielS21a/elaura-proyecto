@@ -1,7 +1,6 @@
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView, LogoutView
-from django.shortcuts import get_object_or_404, redirect, render
+from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse_lazy
 from django.views import View
 from django.views.generic import FormView, ListView, UpdateView
@@ -21,13 +20,6 @@ class UsuarioLoginView(LoginView):
 
 class UsuarioLogoutView(LogoutView):
     next_page = reverse_lazy('login')
-
-
-@login_required
-def panel_view(request):
-    # get_rol_display() devuelve la etiqueta legible del choice ('Gerente', 'Recepcionista').
-    rol = request.user.get_rol_display() or 'Sin rol asignado'
-    return render(request, 'usuarios/panel.html', {'rol': rol})
 
 
 class RegistrarPersonalView(GerenteRequeridoMixin, FormView):

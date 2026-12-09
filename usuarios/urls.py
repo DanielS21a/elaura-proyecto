@@ -1,4 +1,6 @@
 from django.urls import path
+from django.views.generic import RedirectView
+
 from .views import (
     EditarPersonalView,
     EliminarPersonalView,
@@ -6,12 +8,11 @@ from .views import (
     RegistrarPersonalView,
     UsuarioLoginView,
     UsuarioLogoutView,
-    panel_view,
 )
 
 urlpatterns = [
-    path('', panel_view, name='home'),
-    path('panel/', panel_view, name='panel'),
+    # /usuarios/ no tiene página propia: lleva al inicio del sistema.
+    path('', RedirectView.as_view(pattern_name='inicio'), name='home'),
     path('login/', UsuarioLoginView.as_view(), name='login'),
     path('logout/', UsuarioLogoutView.as_view(), name='logout'),
     path('usuarios/registrar/', RegistrarPersonalView.as_view(), name='registrar_personal'),
