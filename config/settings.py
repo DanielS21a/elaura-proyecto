@@ -64,6 +64,8 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     # Denegación por defecto: toda vista exige sesión salvo que declare lo contrario.
     'django.contrib.auth.middleware.LoginRequiredMiddleware',
+    # RN10: check-out automático de las estadías cumplidas (respaldo de Heroku Scheduler).
+    'hospedaje.middleware.CheckoutAutomaticoMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]

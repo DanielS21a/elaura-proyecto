@@ -1,5 +1,9 @@
+from datetime import timedelta
+from io import StringIO
 from unittest.mock import patch
 
+from django.core.cache import cache
+from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
 
@@ -8,7 +12,9 @@ from pagos.models import Pago
 from pasajeros.models import Pasajero, Responsable
 from usuarios.models import Usuario
 
+from .middleware import CLAVE_CACHE
 from .models import Hospedaje
+from .services import ejecutar_checkout
 from .views import SESION_SOLICITUD
 
 
@@ -259,6 +265,60 @@ class FinalizarHospedajeTests(TestCase):
         self.client.logout()
         respuesta = self.client.post(reverse('hospedaje:finalizar', args=[self.hospedaje.pk]))
         self.assertEqual(respuesta.status_code, 302)
+
+
+class CheckoutAutomaticoTests(TestCase):
+    """RN10: al cumplirse la estadía el sistema hace el check-out solo."""
+
+    # Mismo escenario que FinalizarHospedajeTests: un hospedaje pagado de 2 días en la habitación 301.
+    setUpTestData = FinalizarHospedajeTests.__dict__['setUpTestData']
+    setUp = FinalizarHospedajeTests.setUp
+
+    def vencer_estadia(self):
+        Hospedaje.objects.filter(pk=self.hospedaje.pk).update(
+            fecha_ingreso=self.hospedaje.fecha_ingreso - timedelta(days=3),
+            fecha_salida=self.hospedaje.fecha_salida - timedelta(days=3),
+        )
+
+    def assertFinalizado(self, finalizado):
+        self.hospedaje.refresh_from_db()
+        self.habitacion.refresh_from_db()
+        estado = Hospedaje.Estado.FINALIZADA if finalizado else Hospedaje.Estado.ACTIVA
+        self.assertEqual(self.hospedaje.estado, estado)
+        self.assertEqual(self.habitacion.esta_vacante(), finalizado)
+
+    def test_estadia_vigente_no_se_finaliza(self):
+        self.assertEqual(ejecutar_checkout(), [])
+        self.assertFinalizado(False)
+
+    def test_estadia_cumplida_se_finaliza_y_libera_la_habitacion(self):
+        self.vencer_estadia()
+        self.assertEqual(ejecutar_checkout(), [self.hospedaje.pk])
+        self.assertFinalizado(True)
+        # Una segunda pasada no vuelve a tocarlo.
+        self.assertEqual(ejecutar_checkout(), [])
+
+    def test_se_finaliza_justo_al_cumplirse_el_plazo(self):
+        self.assertEqual(ejecutar_checkout(ahora=self.hospedaje.fecha_salida), [self.hospedaje.pk])
+        self.assertFinalizado(True)
+
+    def test_hospedaje_anulado_no_se_toca(self):
+        self.vencer_estadia()
+        Hospedaje.objects.filter(pk=self.hospedaje.pk).update(estado=Hospedaje.Estado.ANULADA, eliminada=True)
+        self.assertEqual(ejecutar_checkout(), [])
+
+    def test_comando_de_gestion(self):
+        self.vencer_estadia()
+        salida = StringIO()
+        call_command('ejecutar_checkout', stdout=salida)
+        self.assertIn(f'N° {self.hospedaje.pk}', salida.getvalue())
+        self.assertFinalizado(True)
+
+    def test_navegar_con_sesion_hace_el_checkout_pendiente(self):
+        self.vencer_estadia()
+        cache.delete(CLAVE_CACHE)
+        self.client.get(reverse('inicio'))
+        self.assertFinalizado(True)
 
 
 class WebpayDebitoTests(TestCase):

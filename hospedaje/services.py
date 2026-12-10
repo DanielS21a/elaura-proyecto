@@ -340,3 +340,25 @@ def iniciar_pago_webpay(monto, return_url):
 def confirmar_pago_webpay(token_ws):
     """Confirma (commit) una transacción en Webpay Plus usando el token de retorno."""
     return _transaccion_webpay().commit(token=token_ws)
+
+
+# RN10: check-out automático. Finaliza los hospedajes activos y pagados cuya fecha de salida ya
+# pasó, y deja sus habitaciones vacantes. Devuelve los ids de los hospedajes finalizados.
+def ejecutar_checkout(ahora=None):
+    ahora = ahora or timezone.now()
+    vencidos = Hospedaje.objects.filter(
+        estado=Hospedaje.Estado.ACTIVA,
+        eliminada=False,
+        pago__isnull=False,
+        fecha_salida__lte=ahora,
+    ).values_list('pk', flat=True)
+
+    finalizados = []
+    for hospedaje_id in list(vencidos):
+        try:
+            finalizar_hospedaje(hospedaje_id)
+        except (Hospedaje.DoesNotExist, ValidationError):
+            # Otro proceso lo finalizó entre la consulta y el bloqueo: no hay nada que hacer.
+            continue
+        finalizados.append(hospedaje_id)
+    return finalizados
