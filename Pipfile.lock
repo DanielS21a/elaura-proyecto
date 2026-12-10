@@ -1,7 +1,7 @@
 {
     "_meta": {
         "hash": {
-            "sha256": "492ba90b49f523e4fc8e3a23374303d3a6ab9670e807545328ed0c4259cf078b"
+            "sha256": "1642589b28553b6d89ec6af18e54688ab97833e1162bd19bb40eb05817f66d5f"
         },
         "pipfile-spec": 6,
         "requires": {
@@ -228,6 +228,15 @@
             "index": "pypi",
             "markers": "python_version >= '3.12'",
             "version": "==6.1.3"
+        },
+        "django-axes": {
+            "hashes": [
+                "sha256:45898b0ab88b8a429d8cca0fac72fd3b000bd53989a4ee41e62fa9350fea2045",
+                "sha256:cb28091b39a5d6d291ca049f2329f06f08c70dbba78627a42b59ae1e2defb906"
+            ],
+            "index": "pypi",
+            "markers": "python_version >= '3.11'",
+            "version": "==9.1.0"
         },
         "gunicorn": {
             "hashes": [

@@ -36,6 +36,16 @@
             {% if form.errors %}
                 <div class="alert alert-danger py-2 small" role="alert">
                     Usuario o contraseña incorrectos. Por favor, inténtelo nuevamente.
+                    {% if intentos_fallidos %}
+                        <div class="mt-1">
+                            Intento fallido {{ intentos_fallidos }} de {{ intentos_limite }}.
+                            {% if intentos_restantes == 1 %}
+                                <strong>Le queda 1 intento</strong> antes de que el acceso se bloquee temporalmente.
+                            {% else %}
+                                Le quedan {{ intentos_restantes }} intentos antes de que el acceso se bloquee temporalmente.
+                            {% endif %}
+                        </div>
+                    {% endif %}
                 </div>
             {% endif %}
 

@@ -24,7 +24,12 @@
       {% for usuario in usuarios %}
       <tr>
         <td>{{ usuario.nombre }}</td>
-        <td>{{ usuario.username }}</td>
+        <td>
+          {{ usuario.username }}
+          {% if usuario.username in bloqueados %}
+          <span class="badge text-bg-warning ms-1" title="Superó los intentos fallidos de inicio de sesión"><i class="bi bi-lock-fill" aria-hidden="true"></i> Bloqueado</span>
+          {% endif %}
+        </td>
         <td>
           {% if usuario.es_gerente %}
           <span class="badge text-bg-primary">{{ usuario.get_rol_display }}</span>
@@ -34,6 +39,12 @@
         </td>
         <td class="text-end">
           <div class="d-flex flex-wrap justify-content-end gap-2">
+            {% if usuario.username in bloqueados %}
+            <form method="post" action="{% url 'desbloquear_personal' usuario.pk %}">
+              {% csrf_token %}
+              <button class="btn btn-warning btn-sm" type="submit"><i class="bi bi-unlock" aria-hidden="true"></i> Desbloquear</button>
+            </form>
+            {% endif %}
             <a class="btn btn-outline-primary btn-sm" href="{% url 'editar_personal' usuario.pk %}">Modificar</a>
             <form method="post" action="{% url 'eliminar_personal' usuario.pk %}" onsubmit="return confirm('¿Seguro que deseas eliminar este usuario?')">
               {% csrf_token %}
