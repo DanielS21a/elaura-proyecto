@@ -114,6 +114,16 @@ AUTH_USER_MODEL = 'usuarios.Usuario'
 
 # Password validation
 
+# Las contraseñas se guardan con Argon2id (el Argon2PasswordHasher de Django usa la variante id).
+# Los demás quedan solo para leer hashes antiguos: al iniciar sesión, Django vuelve a cifrar
+# la contraseña con Argon2id de forma automática.
+PASSWORD_HASHERS = [
+    'django.contrib.auth.hashers.Argon2PasswordHasher',
+    'django.contrib.auth.hashers.PBKDF2PasswordHasher',
+    'django.contrib.auth.hashers.PBKDF2SHA1PasswordHasher',
+    'django.contrib.auth.hashers.ScryptPasswordHasher',
+]
+
 AUTH_PASSWORD_VALIDATORS = [
     {
         'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',

@@ -153,3 +153,23 @@ class DesbloquearPersonalTests(TestCase):
     def test_solo_acepta_post(self):
         self.client.force_login(self.gerente)
         self.assertEqual(self.client.get(self.url()).status_code, 405)
+
+
+class CifradoContrasenaTests(TestCase):
+    def test_contrasena_nueva_se_guarda_con_argon2id(self):
+        usuario = Usuario.objects.create_user(
+            username='nuevo', password='clave-segura-123', nombre='Nuevo', rol=Usuario.Rol.RECEPCIONISTA,
+        )
+        self.assertTrue(usuario.password.startswith('argon2$argon2id$'))
+        self.assertTrue(usuario.check_password('clave-segura-123'))
+
+    def test_hash_antiguo_se_actualiza_a_argon2id_al_iniciar_sesion(self):
+        from django.contrib.auth.hashers import make_password
+
+        usuario = Usuario.objects.create_user(username='antiguo', nombre='Antiguo', rol=Usuario.Rol.RECEPCIONISTA)
+        Usuario.objects.filter(pk=usuario.pk).update(password=make_password('clave-segura-123', hasher='pbkdf2_sha256'))
+
+        respuesta = self.client.post(reverse('login'), {'username': 'antiguo', 'password': 'clave-segura-123'})
+        self.assertRedirects(respuesta, reverse('inicio'))
+        usuario.refresh_from_db()
+        self.assertTrue(usuario.password.startswith('argon2$argon2id$'))
