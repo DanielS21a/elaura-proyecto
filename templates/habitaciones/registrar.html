@@ -11,7 +11,7 @@
 <div class="formulario">
   {% if habitacion %}
   <h1 class="mb-1">Editar habitación {{ habitacion.numero|stringformat:'d' }}</h1>
-  <p class="text-secondary mb-4">{% if habitacion.esta_vacante %}Modifica los datos de la habitación.{% else %}La habitación está ocupada: puedes cambiar su número y orientación, pero no su capacidad.{% endif %}</p>
+  <p class="text-secondary mb-4">Modifica los datos de la habitación.</p>
   {% else %}
   <h1 class="mb-1">Registrar habitación</h1>
   <p class="text-secondary mb-4">La habitación quedará vacante y disponible para hospedajes.</p>

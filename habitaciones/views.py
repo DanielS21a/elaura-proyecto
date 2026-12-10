@@ -3,7 +3,9 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse_lazy
 from django.views import View
-from django.views.generic import FormView, ListView
+from django.views.generic import DetailView, FormView, ListView
+
+from hospedaje.models import Hospedaje
 
 from usuarios.mixins import GerenteRequeridoMixin, PersonalRequeridoMixin
 
@@ -30,6 +32,45 @@ class HabitacionListView(PersonalRequeridoMixin, ListView):
             capacidad_total=sum(h.capacidad for h in habitaciones),
             orientaciones=Habitacion.Orientacion.choices,
             estados=Habitacion.Disponibilidad.choices,
+        )
+        return context
+
+
+class HabitacionEliminadasView(PersonalRequeridoMixin, ListView):
+    """Habitaciones eliminadas lógicamente, para consultar su historial (RN12)."""
+
+    template_name = 'habitaciones/eliminadas.html'
+    context_object_name = 'habitaciones'
+
+    def get_queryset(self):
+        return services.listar_habitaciones_eliminadas()
+
+
+class HabitacionHistorialView(PersonalRequeridoMixin, DetailView):
+    """HU17: hospedajes que ha tenido una habitación, del más reciente al más antiguo.
+    Incluye habitaciones eliminadas, porque su historial se conserva (RN12)."""
+
+    template_name = 'habitaciones/historial.html'
+    context_object_name = 'habitacion'
+    queryset = Habitacion.objects.all()
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        detalles = list(
+            self.object.detalles
+            .select_related('hospedaje__responsable__pasajero')
+            .prefetch_related('pasajeros')
+            .order_by('-hospedaje__fecha_ingreso', '-hospedaje__pk')
+        )
+        validos = [d for d in detalles if d.hospedaje.estado != Hospedaje.Estado.ANULADA]
+        context.update(
+            historial=detalles,
+            total_hospedajes=len(validos),
+            dias_ocupada=sum(d.hospedaje.dias_estadia for d in validos),
+            pasajeros_distintos=len({p.rut for d in validos for p in d.pasajeros.all()}),
+            estadia_actual=next(
+                (d for d in detalles if d.hospedaje.estado == Hospedaje.Estado.ACTIVA), None
+            ),
         )
         return context
 
@@ -66,7 +107,17 @@ class HabitacionUpdateView(GerenteRequeridoMixin, FormView):
             self.habitacion = get_object_or_404(
                 Habitacion, pk=kwargs['pk'], eliminada=False
             )
+            if not self.habitacion.esta_vacante():
+                return self.rechazar_ocupada()
         return super().dispatch(request, *args, **kwargs)
+
+    def rechazar_ocupada(self):
+        messages.error(
+            self.request,
+            f'La habitación {self.habitacion.numero} está ocupada: no se puede editar '
+            'hasta que quede vacante.',
+        )
+        return redirect('habitaciones:lista')
 
     def get_form_kwargs(self):
         # Se entrega una copia para que la validación no altere el objeto que muestra la plantilla.
@@ -86,10 +137,8 @@ class HabitacionUpdateView(GerenteRequeridoMixin, FormView):
             form.add_error('numero', 'Ya existe una habitación con este número.')
             return self.form_invalid(form)
         except services.HabitacionOcupadaError:
-            form.add_error(
-                'capacidad', 'No se puede cambiar la capacidad de una habitación ocupada.'
-            )
-            return self.form_invalid(form)
+            # Se ocupó mientras el gerente tenía abierto el formulario.
+            return self.rechazar_ocupada()
         except Habitacion.DoesNotExist:
             raise Http404
         messages.success(

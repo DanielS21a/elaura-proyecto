@@ -1,0 +1,114 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block titulo %}Historial habitación {{ habitacion.numero|stringformat:'d' }}{% endblock %}
+{% block contenido %}
+<nav aria-label="Ruta de navegación">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'habitaciones:lista' %}">Habitaciones</a></li>
+    {% if habitacion.eliminada %}<li class="breadcrumb-item"><a href="{% url 'habitaciones:eliminadas' %}">Eliminadas</a></li>{% endif %}
+    <li class="breadcrumb-item active" aria-current="page">Historial habitación N° {{ habitacion.numero|stringformat:'d' }}</li>
+  </ol>
+</nav>
+
+<header class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+  <div>
+    <h1 class="mb-1">Habitación N° {{ habitacion.numero|stringformat:'d' }}</h1>
+    <p class="text-secondary mb-0">
+      Vista {{ habitacion.get_orientacion_display|lower }} · capacidad {{ habitacion.capacidad }} pasajero{{ habitacion.capacidad|pluralize }}
+    </p>
+  </div>
+  {% if habitacion.eliminada %}
+  <span class="badge text-bg-secondary fs-6">Eliminada</span>
+  {% else %}
+  <span class="estado estado-{{ habitacion.estado|lower }} fs-6">{{ habitacion.get_estado_display }}</span>
+  {% endif %}
+</header>
+
+{% if habitacion.eliminada %}
+<div class="alert alert-secondary" role="status">
+  Esta habitación fue eliminada y ya no se asigna a nuevos hospedajes. Su historial se conserva.
+</div>
+{% endif %}
+
+<dl class="resumen mb-4">
+  <div><dt>Hospedajes</dt><dd>{{ total_hospedajes }}</dd></div>
+  <div><dt>Días ocupada</dt><dd>{{ dias_ocupada }}</dd></div>
+  <div><dt>Pasajeros distintos</dt><dd>{{ pasajeros_distintos }}</dd></div>
+</dl>
+
+{% if estadia_actual %}
+<section class="panel mb-4" aria-labelledby="titulo-actual">
+  <h2 id="titulo-actual" class="h5 mb-2">Ocupación actual</h2>
+  <p class="mb-0">
+    Hospedaje <a href="{% url 'hospedaje:detalle' estadia_actual.hospedaje.pk %}">N° {{ estadia_actual.hospedaje.pk }}</a>
+    a cargo de <strong>{{ estadia_actual.hospedaje.responsable.pasajero.nombre }}</strong>,
+    hasta el <strong>{{ estadia_actual.hospedaje.fecha_salida|date:"d/m/Y H:i" }}</strong>.
+  </p>
+</section>
+{% endif %}
+
+<section aria-labelledby="titulo-historial">
+  <h2 id="titulo-historial" class="titulo-seccion h4 mb-3">Historial de hospedajes</h2>
+  {% if historial %}
+  <form class="row g-2 mb-3" data-filtro-tabla="tabla-historial" role="search">
+    <div class="col-12 col-md-6">
+      <label class="visually-hidden" for="filtro-historial">Buscar por pasajero, RUT o N° de hospedaje</label>
+      <input class="form-control" type="search" id="filtro-historial" placeholder="Buscar por pasajero, RUT o N° de hospedaje" autocomplete="off">
+    </div>
+  </form>
+  <div class="table-responsive panel p-0">
+    <table class="table table-hover align-middle mb-0" id="tabla-historial">
+      <caption class="visually-hidden">Hospedajes de la habitación, del más reciente al más antiguo</caption>
+      <thead>
+        <tr>
+          <th scope="col">Hospedaje</th>
+          <th scope="col">Ingreso</th>
+          <th scope="col">Salida</th>
+          <th scope="col" class="text-center">Días</th>
+          <th scope="col">Responsable</th>
+          <th scope="col">Pasajeros en la habitación</th>
+          <th scope="col">Estado</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for detalle in historial %}
+        {% with hospedaje=detalle.hospedaje %}
+        <tr data-busqueda="{{ hospedaje.pk }} {{ hospedaje.responsable.pasajero.nombre|lower }} {{ hospedaje.responsable_id|lower }}{% for pasajero in detalle.pasajeros.all %} {{ pasajero.nombre|lower }} {{ pasajero.rut|lower }}{% endfor %}">
+          <td><a class="fw-semibold text-decoration-none" href="{% url 'hospedaje:detalle' hospedaje.pk %}">N° {{ hospedaje.pk }}</a></td>
+          {% if hospedaje.pago_id %}
+          <td>{{ hospedaje.fecha_ingreso|date:"d/m/Y H:i" }}</td>
+          <td>{{ hospedaje.fecha_salida|date:"d/m/Y H:i" }}</td>
+          {% else %}
+          <td class="text-secondary small">Sin check-in</td>
+          <td class="text-secondary small">—</td>
+          {% endif %}
+          <td class="text-center">{{ hospedaje.dias_estadia }}</td>
+          <td><a class="text-decoration-none" href="{% url 'pasajeros:detalle' hospedaje.responsable_id %}">{{ hospedaje.responsable.pasajero.nombre }}</a></td>
+          <td>
+            <ul class="list-unstyled mb-0 small">
+              {% for pasajero in detalle.pasajeros.all %}
+              <li><a class="text-decoration-none" href="{% url 'pasajeros:detalle' pasajero.rut %}">{{ pasajero.nombre }}</a> <span class="text-secondary">· {{ pasajero.rut }}</span></li>
+              {% endfor %}
+            </ul>
+          </td>
+          <td>
+            {% if hospedaje.estado == 'ACTIVA' %}<span class="badge text-bg-success">En curso</span>
+            {% elif hospedaje.estado == 'FINALIZADA' %}<span class="badge text-bg-secondary">Finalizado</span>
+            {% else %}<span class="badge text-bg-danger">Anulado</span>{% endif %}
+          </td>
+        </tr>
+        {% endwith %}
+        {% endfor %}
+      </tbody>
+    </table>
+    <p class="vacio mb-0" data-sin-resultados role="status" hidden>Ningún hospedaje coincide con la búsqueda.</p>
+  </div>
+  {% else %}
+  <div class="vacio panel">
+    <i class="bi bi-calendar-x" aria-hidden="true"></i>
+    <p class="mb-0">Esta habitación todavía no ha tenido hospedajes.</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/pasajeros.js' %}"></script>{% endblock %}

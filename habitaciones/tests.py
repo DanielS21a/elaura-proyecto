@@ -159,18 +159,35 @@ class HabitacionTests(TestCase):
         otra.refresh_from_db()
         self.assertEqual(otra.numero, 202)
 
-    def test_modificar_no_cambia_capacidad_de_habitacion_ocupada(self):
+    def test_no_se_edita_ningun_dato_de_habitacion_ocupada(self):
         habitacion = self.crear(estado='OCUPADA')
         url = reverse('habitaciones:editar', args=[habitacion.pk])
         self.client.force_login(self.gerente)
-        respuesta = self.client.post(url, {**self.datos, 'capacidad': 4})
-        self.assertContains(
-            respuesta, 'No se puede cambiar la capacidad de una habitación ocupada.'
-        )
-        respuesta = self.client.post(url, {**self.datos, 'orientacion': 'PARQUE'})
+
+        respuesta = self.client.get(url, follow=True)
         self.assertRedirects(respuesta, self.url_lista)
+        self.assertContains(respuesta, 'está ocupada: no se puede editar')
+
+        for cambio in ({'numero': 150}, {'orientacion': 'PARQUE'}, {'capacidad': 4}):
+            with self.subTest(cambio=cambio):
+                respuesta = self.client.post(url, {**self.datos, **cambio})
+                self.assertRedirects(respuesta, self.url_lista)
         habitacion.refresh_from_db()
-        self.assertEqual((habitacion.capacidad, habitacion.orientacion), (2, 'PARQUE'))
+        self.assertEqual(
+            (habitacion.numero, habitacion.capacidad, habitacion.orientacion), (101, 2, 'MAR')
+        )
+
+    def test_servicio_rechaza_modificar_habitacion_ocupada(self):
+        habitacion = self.crear(estado='OCUPADA')
+        with self.assertRaises(services.HabitacionOcupadaError):
+            services.modificar_habitacion(habitacion.pk, 150, 2, 'MAR')
+
+    def test_lista_no_ofrece_editar_habitacion_ocupada(self):
+        ocupada = self.crear(estado='OCUPADA')
+        self.client.force_login(self.gerente)
+        respuesta = self.client.get(self.url_lista)
+        self.assertNotContains(respuesta, reverse('habitaciones:editar', args=[ocupada.pk]))
+        self.assertContains(respuesta, 'No se puede editar una habitación ocupada')
 
     def test_modificar_no_acepta_campos_ajenos_al_formulario(self):
         habitacion = self.crear()
@@ -274,3 +291,117 @@ class HabitacionTests(TestCase):
     def test_crear_superusuario_asigna_rol_gerente(self):
         usuario = Usuario.objects.create_superuser('admin', nombre='Admin')
         self.assertTrue(usuario.es_gerente)
+
+
+class HistorialHabitacionTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from hospedaje.models import DetalleHospedaje, Hospedaje
+        from pagos.models import Pago
+        from pasajeros.models import Pasajero, Responsable
+
+        cls.gerente = Usuario.objects.create_user('gerente', nombre='Gerente', rol=Usuario.Rol.GERENTE)
+        cls.recepcionista = Usuario.objects.create_user(
+            'recepcion', nombre='Recepción', rol=Usuario.Rol.RECEPCIONISTA
+        )
+        cls.habitacion = Habitacion.objects.create(
+            numero=201, capacidad=2, orientacion='MAR', registrada_por=cls.gerente,
+            estado=Habitacion.Disponibilidad.OCUPADA,
+        )
+        cls.otra = Habitacion.objects.create(
+            numero=202, capacidad=2, orientacion='PARQUE', registrada_por=cls.gerente
+        )
+        ana = Pasajero.objects.create(rut='11111111-1', nombre='Ana Pérez')
+        luis = Pasajero.objects.create(rut='22222222-2', nombre='Luis Soto')
+        responsable = Responsable.objects.create(pasajero=ana)
+        ahora = timezone.now()
+
+        def hospedaje(dias, hace, estado, pasajeros, habitacion=None):
+            h = Hospedaje.objects.create(
+                fecha_ingreso=ahora - timedelta(days=hace),
+                fecha_salida=ahora - timedelta(days=hace - dias),
+                dias_estadia=dias, costo_total=20000 * dias * len(pasajeros), estado=estado,
+                responsable=responsable, registrada_por=cls.recepcionista,
+                pago=Pago.objects.create(monto=20000 * dias * len(pasajeros)),
+            )
+            detalle = DetalleHospedaje.objects.create(hospedaje=h, habitacion=habitacion or cls.habitacion)
+            detalle.pasajeros.set(pasajeros)
+            return h
+
+        cls.finalizado = hospedaje(3, 10, Hospedaje.Estado.FINALIZADA, [ana, luis])
+        cls.activo = hospedaje(2, 1, Hospedaje.Estado.ACTIVA, [ana])
+        cls.ajeno = hospedaje(4, 20, Hospedaje.Estado.FINALIZADA, [luis], habitacion=cls.otra)
+        cls.url = reverse('habitaciones:historial', args=[cls.habitacion.pk])
+
+    def test_muestra_los_hospedajes_de_la_habitacion_y_su_resumen(self):
+        self.client.force_login(self.recepcionista)
+        respuesta = self.client.get(self.url)
+        self.assertEqual(respuesta.status_code, 200)
+        historial = respuesta.context['historial']
+        self.assertEqual([d.hospedaje for d in historial], [self.activo, self.finalizado])
+        self.assertEqual(respuesta.context['total_hospedajes'], 2)
+        self.assertEqual(respuesta.context['dias_ocupada'], 5)
+        self.assertEqual(respuesta.context['pasajeros_distintos'], 2)
+        self.assertEqual(respuesta.context['estadia_actual'].hospedaje, self.activo)
+        self.assertContains(respuesta, 'Luis Soto')
+        self.assertNotContains(respuesta, reverse('hospedaje:detalle', args=[self.ajeno.pk]) + '"')
+
+    def test_gerente_tambien_puede_consultar(self):
+        self.client.force_login(self.gerente)
+        self.assertEqual(self.client.get(self.url).status_code, 200)
+
+    def test_habitacion_sin_hospedajes(self):
+        nueva = Habitacion.objects.create(numero=203, capacidad=1, orientacion='CERRO', registrada_por=self.gerente)
+        self.client.force_login(self.recepcionista)
+        respuesta = self.client.get(reverse('habitaciones:historial', args=[nueva.pk]))
+        self.assertContains(respuesta, 'todavía no ha tenido hospedajes')
+
+    def test_habitacion_eliminada_conserva_su_historial(self):
+        Habitacion.objects.filter(pk=self.otra.pk).update(eliminada=True)
+        self.client.force_login(self.recepcionista)
+        respuesta = self.client.get(reverse('habitaciones:historial', args=[self.otra.pk]))
+        self.assertContains(respuesta, 'fue eliminada')
+        self.assertEqual(respuesta.context['total_hospedajes'], 1)
+
+    def test_lista_enlaza_al_historial(self):
+        self.client.force_login(self.recepcionista)
+        self.assertContains(self.client.get(reverse('habitaciones:lista')), self.url)
+
+    def test_inexistente_responde_404(self):
+        self.client.force_login(self.recepcionista)
+        self.assertEqual(self.client.get(reverse('habitaciones:historial', args=[9999])).status_code, 404)
+
+    def test_sin_sesion_redirige_al_login(self):
+        respuesta = self.client.get(self.url)
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertIn(reverse('login'), respuesta.url)
+
+
+class HabitacionesEliminadasTests(TestCase):
+    # Mismo escenario que el historial: la habitación 202 tiene un hospedaje finalizado.
+    setUpTestData = HistorialHabitacionTests.__dict__['setUpTestData']
+
+    def test_muestra_solo_las_eliminadas_con_su_resumen(self):
+        Habitacion.objects.filter(pk=self.otra.pk).update(eliminada=True)
+        self.client.force_login(self.recepcionista)
+        respuesta = self.client.get(reverse('habitaciones:eliminadas'))
+        self.assertEqual(respuesta.status_code, 200)
+        habitaciones = list(respuesta.context['habitaciones'])
+        self.assertEqual(habitaciones, [self.otra])
+        self.assertEqual(habitaciones[0].total_hospedajes, 1)
+        self.assertContains(respuesta, reverse('habitaciones:historial', args=[self.otra.pk]))
+
+    def test_sin_eliminadas(self):
+        self.client.force_login(self.gerente)
+        self.assertContains(self.client.get(reverse('habitaciones:eliminadas')), 'No hay habitaciones eliminadas')
+
+    def test_lista_enlaza_a_eliminadas(self):
+        self.client.force_login(self.recepcionista)
+        self.assertContains(self.client.get(reverse('habitaciones:lista')), reverse('habitaciones:eliminadas'))
+
+    def test_eliminadas_sin_sesion_redirige_al_login(self):
+        self.assertEqual(self.client.get(reverse('habitaciones:eliminadas')).status_code, 302)

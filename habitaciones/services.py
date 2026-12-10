@@ -1,4 +1,5 @@
 from django.db import IntegrityError, transaction
+from django.db.models import Count, Max, Q
 
 from .models import Habitacion
 
@@ -20,6 +21,19 @@ def numero_en_uso(numero, excluir_pk=None):
 
 def listar_habitaciones():
     return Habitacion.objects.filter(eliminada=False).order_by('numero')
+
+
+def listar_habitaciones_eliminadas():
+    """Habitaciones eliminadas lógicamente (RN12), con un resumen de sus hospedajes."""
+    validos = ~Q(detalles__hospedaje__estado='ANULADA')
+    return (
+        Habitacion.objects.filter(eliminada=True)
+        .annotate(
+            total_hospedajes=Count('detalles', filter=validos),
+            ultima_salida=Max('detalles__hospedaje__fecha_salida', filter=validos),
+        )
+        .order_by('numero', '-pk')
+    )
 
 
 def registrar_habitacion(gerente, numero, capacidad, orientacion):
@@ -44,18 +58,18 @@ def registrar_habitacion(gerente, numero, capacidad, orientacion):
 def modificar_habitacion(pk, numero, capacidad, orientacion):
     """Actualiza los datos de una habitación no eliminada (RF02).
 
-    No permite cambiar la capacidad de una habitación ocupada, porque sus
-    pasajeros se asignaron según la capacidad vigente (RN03).
+    Una habitación ocupada no se puede modificar: sus pasajeros se asignaron
+    con los datos vigentes (número, capacidad y orientación) (RN03).
     """
     try:
         with transaction.atomic():
             habitacion = Habitacion.objects.select_for_update().get(
                 pk=pk, eliminada=False
             )
+            if not habitacion.esta_vacante():
+                raise HabitacionOcupadaError
             if numero_en_uso(numero, excluir_pk=pk):
                 raise NumeroDuplicadoError
-            if not habitacion.esta_vacante() and capacidad != habitacion.capacidad:
-                raise HabitacionOcupadaError
             habitacion.numero = numero
             habitacion.capacidad = capacidad
             habitacion.orientacion = orientacion

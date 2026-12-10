@@ -7,9 +7,12 @@
     <h1 class="mb-1">Habitaciones</h1>
     <p class="text-secondary mb-0">Estado actual de las habitaciones del hotel.</p>
   </div>
-  {% if user.es_gerente %}
-  <a class="btn btn-primary btn-lg" href="{% url 'habitaciones:registrar' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Registrar habitación</a>
-  {% endif %}
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-secondary btn-lg" href="{% url 'habitaciones:eliminadas' %}"><i class="bi bi-archive" aria-hidden="true"></i> Habitaciones eliminadas</a>
+    {% if user.es_gerente %}
+    <a class="btn btn-primary btn-lg" href="{% url 'habitaciones:registrar' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Registrar habitación</a>
+    {% endif %}
+  </div>
 </header>
 
 {% if habitaciones %}
@@ -56,16 +59,18 @@
         </div>
         <p class="mb-0 text-secondary"><i class="bi bi-people" aria-hidden="true"></i> {{ habitacion.capacidad }} pasajero{{ habitacion.capacidad|pluralize }}</p>
       </div>
-      {% if user.es_gerente %}
-      <div class="ficha-acciones">
-        <a class="btn btn-sm btn-outline-primary" href="{% url 'habitaciones:editar' habitacion.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i> Editar<span class="visually-hidden"> habitación {{ habitacion.numero|stringformat:'d' }}</span></a>
+      <div class="ficha-acciones flex-wrap">
+        <a class="btn btn-sm btn-outline-secondary" href="{% url 'habitaciones:historial' habitacion.pk %}"><i class="bi bi-clock-history" aria-hidden="true"></i> Historial<span class="visually-hidden"> de la habitación {{ habitacion.numero|stringformat:'d' }}</span></a>
+        {% if user.es_gerente %}
         {% if habitacion.esta_vacante %}
+        <a class="btn btn-sm btn-outline-primary" href="{% url 'habitaciones:editar' habitacion.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i> Editar<span class="visually-hidden"> habitación {{ habitacion.numero|stringformat:'d' }}</span></a>
         <button class="btn btn-sm btn-outline-danger" type="button" data-bs-toggle="modal" data-bs-target="#confirmar-eliminar" data-url="{% url 'habitaciones:eliminar' habitacion.pk %}" data-numero="{{ habitacion.numero|stringformat:'d' }}"><i class="bi bi-trash" aria-hidden="true"></i> Eliminar<span class="visually-hidden"> habitación {{ habitacion.numero|stringformat:'d' }}</span></button>
         {% else %}
+        <span class="d-inline-block" tabindex="0" title="No se puede editar una habitación ocupada"><button class="btn btn-sm btn-outline-primary" type="button" disabled><i class="bi bi-pencil" aria-hidden="true"></i> Editar</button></span>
         <span class="d-inline-block" tabindex="0" title="No se puede eliminar una habitación ocupada"><button class="btn btn-sm btn-outline-danger" type="button" disabled><i class="bi bi-trash" aria-hidden="true"></i> Eliminar</button></span>
         {% endif %}
+        {% endif %}
       </div>
-      {% endif %}
     </article>
   </li>
   {% endfor %}

@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block titulo %}Habitaciones eliminadas{% endblock %}
+{% block contenido %}
+<nav aria-label="Ruta de navegación">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'habitaciones:lista' %}">Habitaciones</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Eliminadas</li>
+  </ol>
+</nav>
+
+<header class="mb-4">
+  <h1 class="mb-1">Habitaciones eliminadas</h1>
+  <p class="text-secondary mb-0">Ya no se asignan a nuevos hospedajes, pero su historial se conserva.</p>
+</header>
+
+{% if habitaciones %}
+<form class="row g-2 mb-3" data-filtro-tabla="tabla-eliminadas" role="search">
+  <div class="col-12 col-md-4">
+    <label class="visually-hidden" for="filtro-eliminadas">Buscar por número</label>
+    <input class="form-control" type="search" id="filtro-eliminadas" inputmode="numeric" placeholder="Buscar por número" autocomplete="off">
+  </div>
+</form>
+<div class="table-responsive panel p-0">
+  <table class="table table-hover align-middle mb-0" id="tabla-eliminadas">
+    <caption class="visually-hidden">Habitaciones eliminadas</caption>
+    <thead>
+      <tr>
+        <th scope="col">Número</th>
+        <th scope="col">Vista</th>
+        <th scope="col" class="text-center">Capacidad</th>
+        <th scope="col" class="text-center">Hospedajes</th>
+        <th scope="col">Última salida</th>
+        <th scope="col" class="text-end">Acciones</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for habitacion in habitaciones %}
+      <tr data-busqueda="{{ habitacion.numero|stringformat:'d' }}">
+        <td class="fw-semibold">N° {{ habitacion.numero|stringformat:'d' }}</td>
+        <td>{{ habitacion.get_orientacion_display }}</td>
+        <td class="text-center">{{ habitacion.capacidad }}</td>
+        <td class="text-center">{{ habitacion.total_hospedajes }}</td>
+        <td>{% if habitacion.ultima_salida %}{{ habitacion.ultima_salida|date:"d/m/Y" }}{% else %}<span class="text-secondary small">Sin hospedajes</span>{% endif %}</td>
+        <td class="text-end">
+          <a class="btn btn-sm btn-outline-secondary" href="{% url 'habitaciones:historial' habitacion.pk %}"><i class="bi bi-clock-history" aria-hidden="true"></i> Historial<span class="visually-hidden"> de la habitación {{ habitacion.numero|stringformat:'d' }}</span></a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="vacio mb-0" data-sin-resultados role="status" hidden>Ninguna habitación eliminada coincide con la búsqueda.</p>
+</div>
+{% else %}
+<div class="vacio">
+  <i class="bi bi-archive" aria-hidden="true"></i>
+  <p class="mb-0">No hay habitaciones eliminadas.</p>
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/pasajeros.js' %}"></script>{% endblock %}
