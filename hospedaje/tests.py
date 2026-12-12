@@ -3,6 +3,7 @@ from io import StringIO
 from unittest.mock import patch
 
 from django.core.cache import cache
+from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
@@ -14,7 +15,7 @@ from usuarios.models import Usuario
 
 from .middleware import CLAVE_CACHE
 from .models import Hospedaje
-from .services import ejecutar_checkout
+from .services import concretar_hospedaje, ejecutar_checkout
 from .views import SESION_SOLICITUD
 
 
@@ -125,6 +126,39 @@ class PagoYCheckinTests(TestCase):
         respuesta = self.client.get(self.url_registrar + '?editar=1')
         self.assertEqual(respuesta.context['paso'], 2)
         self.assertEqual(respuesta.context['filas_pasajeros'][1]['nombre'], 'Luis Soto')
+
+    def test_pasajero_ya_hospedado_no_se_puede_volver_a_hospedar(self):
+        """Un pasajero con hospedaje activo no puede entrar en otro registro."""
+        self.enviar_paso_2()
+        self.pagar()
+
+        respuesta = self.enviar_paso_2()
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, 'ya está hospedado')
+        self.assertEqual(Hospedaje.objects.count(), 1)
+
+    def test_servicio_no_permite_hospedar_a_un_pasajero_que_sigue_hospedado(self):
+        """Aunque se salte la vista, el servicio rechaza al pasajero activo."""
+        self.enviar_paso_2()
+        self.pagar()
+        asignaciones = [{
+            'habitacion_id': self.habitacion.pk,
+            'pasajeros': [{'rut': '11111111-1', 'nombre': 'Ana Pérez', 'telefono': '', 'correo': ''}],
+        }]
+        with self.assertRaises(ValidationError):
+            concretar_hospedaje(self.recepcionista, 2, asignaciones, '11111111-1', Pago.Medio.EFECTIVO)
+        self.assertEqual(Hospedaje.objects.count(), 1)
+
+    def test_tras_el_checkout_el_pasajero_se_puede_volver_a_hospedar(self):
+        self.enviar_paso_2()
+        self.pagar()
+        hospedaje = Hospedaje.objects.get()
+        hospedaje.estado = Hospedaje.Estado.FINALIZADA
+        hospedaje.save(update_fields=['estado'])
+        Habitacion.objects.filter(pk=self.habitacion.pk).update(estado=Habitacion.Disponibilidad.VACANTE)
+
+        respuesta = self.enviar_paso_2()
+        self.assertRedirects(respuesta, self.url_pago)
 
     def test_pasajero_existente_se_reutiliza(self):
         Pasajero.objects.create(rut='22222222-2', nombre='Luis Soto', telefono='+56922222222')

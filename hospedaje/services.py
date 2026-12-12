@@ -168,6 +168,27 @@ def _normalizar_solicitud(dias_estadia, asignaciones, rut_responsable):
     return normalizadas, rut_responsable
 
 
+# Impide registrar a un pasajero que sigue hospedado (hospedaje activo, pagado y no eliminado).
+def _verificar_pasajeros_no_hospedados(asignaciones):
+    ruts = [datos['rut'] for asignacion in asignaciones for datos in asignacion['pasajeros']]
+    ocupados = list(
+        Pasajero.objects.filter(
+            rut__in=ruts,
+            detalles__hospedaje__estado=Hospedaje.Estado.ACTIVA,
+            detalles__hospedaje__eliminada=False,
+            detalles__hospedaje__pago__isnull=False,
+        )
+        .values_list('rut', 'nombre')
+        .distinct()
+    )
+    if ocupados:
+        detalle = ', '.join(f'{nombre} ({rut})' for rut, nombre in ocupados)
+        raise ValidationError(
+            'No se puede hospedar a un pasajero que ya está hospedado: '
+            f'{detalle}. Registra su check-out antes de volver a hospedarlo.'
+        )
+
+
 # Revisa que cada habitación exista, esté vacante y no supere su capacidad. Devuelve {id: Habitacion}.
 def _verificar_habitaciones(consulta, asignaciones):
     ids_habitaciones = [a['habitacion_id'] for a in asignaciones]
@@ -193,6 +214,7 @@ def _verificar_habitaciones(consulta, asignaciones):
 # Valida la solicitud completa antes de pasar al pago, sin guardar nada ni retener habitaciones.
 def validar_solicitud(dias_estadia, asignaciones, rut_responsable):
     asignaciones, rut_responsable = _normalizar_solicitud(dias_estadia, asignaciones, rut_responsable)
+    _verificar_pasajeros_no_hospedados(asignaciones)
     _verificar_habitaciones(Habitacion.objects.all(), asignaciones)
     return asignaciones, rut_responsable
 
@@ -201,6 +223,10 @@ def validar_solicitud(dias_estadia, asignaciones, rut_responsable):
 @transaction.atomic
 def registrar_hospedaje(recepcionista, dias_estadia, asignaciones, rut_responsable):
     asignaciones, rut_responsable = _normalizar_solicitud(dias_estadia, asignaciones, rut_responsable)
+
+    # Se vuelve a validar aquí: la solicitud pudo quedar esperando el pago y el pasajero
+    # pudo haberse hospedado mientras tanto.
+    _verificar_pasajeros_no_hospedados(asignaciones)
 
     # Se bloquean las habitaciones para que nadie más las tome al mismo tiempo.
     habitaciones_por_id = _verificar_habitaciones(Habitacion.objects.select_for_update(), asignaciones)
