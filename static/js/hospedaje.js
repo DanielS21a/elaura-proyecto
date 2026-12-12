@@ -87,3 +87,17 @@ if (generarConsentimientos) {
     document.getElementById('id_consentimiento_firmado').disabled = false;
   });
 }
+
+// Paso 3: el botón de pago solo se habilita con ambas confirmaciones marcadas.
+const botonPagar = document.getElementById('btn-pagar');
+const aceptaPrecio = document.getElementById('id_acepta_precio');
+const consentimientoFirmado = document.getElementById('id_consentimiento_firmado');
+
+if (botonPagar && aceptaPrecio && consentimientoFirmado) {
+  const actualizarBotonPagar = () => {
+    botonPagar.disabled = !(aceptaPrecio.checked && consentimientoFirmado.checked);
+  };
+  aceptaPrecio.addEventListener('change', actualizarBotonPagar);
+  consentimientoFirmado.addEventListener('change', actualizarBotonPagar);
+  actualizarBotonPagar();
+}
