@@ -166,3 +166,26 @@ class HabitacionDeleteView(GerenteRequeridoMixin, View):
                 request, f'La habitación {habitacion.numero} se eliminó correctamente.'
             )
         return redirect('habitaciones:lista')
+
+
+class HabitacionRestaurarView(GerenteRequeridoMixin, View):
+    """Deshace la eliminación lógica, si no hay otra habitación activa con ese número."""
+
+    http_method_names = ['post']
+
+    def post(self, request, pk):
+        try:
+            habitacion = services.restaurar_habitacion(pk)
+        except Habitacion.DoesNotExist:
+            raise Http404
+        except services.NumeroDuplicadoError:
+            messages.error(
+                request,
+                'No se puede restaurar la habitación: ya existe una habitación activa '
+                'con ese número.',
+            )
+        else:
+            messages.success(
+                request, f'La habitación {habitacion.numero} se restauró correctamente.'
+            )
+        return redirect('habitaciones:eliminadas')

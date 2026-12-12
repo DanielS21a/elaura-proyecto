@@ -17,8 +17,8 @@
 {% if habitaciones %}
 <form class="row g-2 mb-3" data-filtro-tabla="tabla-eliminadas" role="search">
   <div class="col-12 col-md-4">
-    <label class="visually-hidden" for="filtro-eliminadas">Buscar por número</label>
-    <input class="form-control" type="search" id="filtro-eliminadas" inputmode="numeric" placeholder="Buscar por número" autocomplete="off">
+    <label class="visually-hidden" for="filtro-eliminadas">Buscar por número o ID interno</label>
+    <input class="form-control" type="search" id="filtro-eliminadas" inputmode="numeric" placeholder="Buscar por número o ID interno" autocomplete="off">
   </div>
 </form>
 <div class="table-responsive panel p-0">
@@ -26,6 +26,7 @@
     <caption class="visually-hidden">Habitaciones eliminadas</caption>
     <thead>
       <tr>
+        <th scope="col">ID interno</th>
         <th scope="col">Número</th>
         <th scope="col">Vista</th>
         <th scope="col" class="text-center">Capacidad</th>
@@ -36,7 +37,8 @@
     </thead>
     <tbody>
       {% for habitacion in habitaciones %}
-      <tr data-busqueda="{{ habitacion.numero|stringformat:'d' }}">
+      <tr data-busqueda="{{ habitacion.pk }} {{ habitacion.numero|stringformat:'d' }}">
+        <td class="text-secondary">#{{ habitacion.pk }}</td>
         <td class="fw-semibold">N° {{ habitacion.numero|stringformat:'d' }}</td>
         <td>{{ habitacion.get_orientacion_display }}</td>
         <td class="text-center">{{ habitacion.capacidad }}</td>
@@ -44,6 +46,18 @@
         <td>{% if habitacion.ultima_salida %}{{ habitacion.ultima_salida|date:"d/m/Y" }}{% else %}<span class="text-secondary small">Sin hospedajes</span>{% endif %}</td>
         <td class="text-end">
           <a class="btn btn-sm btn-outline-secondary" href="{% url 'habitaciones:historial' habitacion.pk %}"><i class="bi bi-clock-history" aria-hidden="true"></i> Historial<span class="visually-hidden"> de la habitación {{ habitacion.numero|stringformat:'d' }}</span></a>
+          {% if user.es_gerente %}
+            {% if habitacion.numero_en_uso %}
+            <span class="d-inline-block" tabindex="0" title="Ya existe una habitación activa con este número">
+              <button class="btn btn-sm btn-outline-success" type="button" disabled><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Restaurar</button>
+            </span>
+            {% else %}
+            <form class="d-inline" method="post" action="{% url 'habitaciones:restaurar' habitacion.pk %}" onsubmit="return confirm('¿Restaurar la habitación N° {{ habitacion.numero|stringformat:'d' }}? Volverá a asignarse a nuevos hospedajes.');">
+              {% csrf_token %}
+              <button class="btn btn-sm btn-outline-success" type="submit"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Restaurar<span class="visually-hidden"> habitación {{ habitacion.numero|stringformat:'d' }}</span></button>
+            </form>
+            {% endif %}
+          {% endif %}
         </td>
       </tr>
       {% endfor %}

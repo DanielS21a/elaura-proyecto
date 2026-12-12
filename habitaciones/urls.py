@@ -11,4 +11,5 @@ urlpatterns = [
     path('<int:pk>/historial/', views.HabitacionHistorialView.as_view(), name='historial'),
     path('<int:pk>/editar/', views.HabitacionUpdateView.as_view(), name='editar'),
     path('<int:pk>/eliminar/', views.HabitacionDeleteView.as_view(), name='eliminar'),
+    path('<int:pk>/restaurar/', views.HabitacionRestaurarView.as_view(), name='restaurar'),
 ]

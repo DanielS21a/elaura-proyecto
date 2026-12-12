@@ -1,5 +1,5 @@
 from django.db import IntegrityError, transaction
-from django.db.models import Count, Max, Q
+from django.db.models import Count, Exists, Max, OuterRef, Q
 
 from .models import Habitacion
 
@@ -24,13 +24,21 @@ def listar_habitaciones():
 
 
 def listar_habitaciones_eliminadas():
-    """Habitaciones eliminadas lógicamente (RN12), con un resumen de sus hospedajes."""
+    """Habitaciones eliminadas lógicamente (RN12), con un resumen de sus hospedajes.
+
+    Incluye ``numero_en_uso`` para saber si existe una habitación activa con el mismo
+    número (en cuyo caso no se puede restaurar, RN15).
+    """
     validos = ~Q(detalles__hospedaje__estado='ANULADA')
+    activa_con_mismo_numero = Habitacion.objects.filter(
+        numero=OuterRef('numero'), eliminada=False
+    )
     return (
         Habitacion.objects.filter(eliminada=True)
         .annotate(
             total_hospedajes=Count('detalles', filter=validos),
             ultima_salida=Max('detalles__hospedaje__fecha_salida', filter=validos),
+            numero_en_uso=Exists(activa_con_mismo_numero),
         )
         .order_by('numero', '-pk')
     )
@@ -93,3 +101,21 @@ def eliminar_habitacion(pk):
         habitacion.eliminada = True
         habitacion.save(update_fields=['eliminada'])
         return habitacion
+
+
+def restaurar_habitacion(pk):
+    """Deshace la eliminación lógica de una habitación, si su número está libre (RN15).
+
+    No se puede restaurar si ya existe otra habitación activa con el mismo número.
+    """
+    try:
+        with transaction.atomic():
+            habitacion = Habitacion.objects.select_for_update().get(pk=pk, eliminada=True)
+            if numero_en_uso(habitacion.numero):
+                raise NumeroDuplicadoError
+            habitacion.eliminada = False
+            habitacion.save(update_fields=['eliminada'])
+            return habitacion
+    except IntegrityError as exc:
+        # Otra operación registró el mismo número mientras se restauraba.
+        raise NumeroDuplicadoError from exc

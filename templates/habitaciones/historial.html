@@ -14,7 +14,7 @@
   <div>
     <h1 class="mb-1">Habitación N° {{ habitacion.numero|stringformat:'d' }}</h1>
     <p class="text-secondary mb-0">
-      Vista {{ habitacion.get_orientacion_display|lower }} · capacidad {{ habitacion.capacidad }} pasajero{{ habitacion.capacidad|pluralize }}
+      Vista {{ habitacion.get_orientacion_display|lower }} · capacidad {{ habitacion.capacidad }} pasajero{{ habitacion.capacidad|pluralize }} · ID interno <span class="fw-semibold">#{{ habitacion.pk }}</span>
     </p>
   </div>
   {% if habitacion.eliminada %}

@@ -247,6 +247,86 @@ class HabitacionTests(TestCase):
         respuesta = self.client.post(reverse('habitaciones:eliminar', args=[habitacion.pk]))
         self.assertEqual(respuesta.status_code, 404)
 
+    # Restauración de habitaciones eliminadas (RN12 / RN15)
+
+    def test_gerente_restaura_habitacion_eliminada_si_el_numero_esta_libre(self):
+        habitacion = self.crear(eliminada=True)
+        self.client.force_login(self.gerente)
+        respuesta = self.client.post(
+            reverse('habitaciones:restaurar', args=[habitacion.pk]), follow=True
+        )
+        self.assertRedirects(respuesta, reverse('habitaciones:eliminadas'))
+        self.assertContains(respuesta, 'La habitación 101 se restauró correctamente.')
+        habitacion.refresh_from_db()
+        self.assertFalse(habitacion.eliminada)
+        self.assertFalse(Habitacion.objects.filter(eliminada=True).exists())
+
+    def test_no_se_restaura_si_existe_una_activa_con_el_mismo_numero(self):
+        eliminada = self.crear(eliminada=True)
+        self.crear()  # habitación activa con el mismo número
+        self.client.force_login(self.gerente)
+        respuesta = self.client.post(
+            reverse('habitaciones:restaurar', args=[eliminada.pk]), follow=True
+        )
+        self.assertRedirects(respuesta, reverse('habitaciones:eliminadas'))
+        self.assertContains(
+            respuesta, 'ya existe una habitación activa con ese número'
+        )
+        eliminada.refresh_from_db()
+        self.assertTrue(eliminada.eliminada)
+
+    def test_restaurar_solo_acepta_post(self):
+        habitacion = self.crear(eliminada=True)
+        self.client.force_login(self.gerente)
+        respuesta = self.client.get(
+            reverse('habitaciones:restaurar', args=[habitacion.pk])
+        )
+        self.assertEqual(respuesta.status_code, 405)
+
+    def test_no_se_restaura_habitacion_activa_ni_inexistente(self):
+        activa = self.crear()
+        self.client.force_login(self.gerente)
+        for pk in (activa.pk, 9999):
+            with self.subTest(pk=pk):
+                respuesta = self.client.post(
+                    reverse('habitaciones:restaurar', args=[pk])
+                )
+                self.assertEqual(respuesta.status_code, 404)
+
+    def test_recepcionista_no_restaura(self):
+        habitacion = self.crear(eliminada=True)
+        self.client.force_login(self.recepcionista)
+        respuesta = self.client.post(
+            reverse('habitaciones:restaurar', args=[habitacion.pk])
+        )
+        self.assertEqual(respuesta.status_code, 403)
+        habitacion.refresh_from_db()
+        self.assertTrue(habitacion.eliminada)
+
+    def test_lista_eliminadas_marca_numero_en_uso(self):
+        self.crear(eliminada=True)
+        self.crear()
+        self.client.force_login(self.gerente)
+        habitacion = list(
+            self.client.get(reverse('habitaciones:eliminadas')).context['habitaciones']
+        )[0]
+        self.assertTrue(habitacion.numero_en_uso)
+
+    def test_lista_eliminadas_muestra_restaurar_solo_al_gerente(self):
+        habitacion = self.crear(eliminada=True)
+        url = reverse('habitaciones:restaurar', args=[habitacion.pk])
+        self.client.force_login(self.gerente)
+        self.assertContains(self.client.get(reverse('habitaciones:eliminadas')), url)
+        self.client.force_login(self.recepcionista)
+        self.assertNotContains(self.client.get(reverse('habitaciones:eliminadas')), url)
+
+    def test_eliminadas_muestra_el_id_interno(self):
+        habitacion = self.crear(eliminada=True)
+        self.client.force_login(self.recepcionista)
+        self.assertContains(
+            self.client.get(reverse('habitaciones:eliminadas')), f'#{habitacion.pk}'
+        )
+
     def test_lista_muestra_acciones_solo_al_gerente(self):
         habitacion = self.crear()
         url_editar = reverse('habitaciones:editar', args=[habitacion.pk])
@@ -370,6 +450,10 @@ class HistorialHabitacionTests(TestCase):
     def test_lista_enlaza_al_historial(self):
         self.client.force_login(self.recepcionista)
         self.assertContains(self.client.get(reverse('habitaciones:lista')), self.url)
+
+    def test_muestra_el_id_interno(self):
+        self.client.force_login(self.recepcionista)
+        self.assertContains(self.client.get(self.url), f'#{self.habitacion.pk}')
 
     def test_inexistente_responde_404(self):
         self.client.force_login(self.recepcionista)
