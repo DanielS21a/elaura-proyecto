@@ -12,6 +12,25 @@ if (formularioPasajeros) {
     campoRut.classList.toggle('is-invalid', tipo === 'danger');
   };
 
+  // Parte informativa en amarillo y la advertencia de ya hospedado en rojo.
+  const mostrarEstadoHospedado = (bloque, parteNormal, parteAtencion) => {
+    const estado = bloque.querySelector('[data-estado-rut]');
+    const campoRut = bloque.querySelector('.campo-rut');
+    estado.className = 'form-text';
+    estado.textContent = '';
+
+    const normal = document.createElement('span');
+    normal.className = 'text-warning';
+    normal.textContent = parteNormal;
+
+    const atencion = document.createElement('span');
+    atencion.className = 'text-danger fw-semibold';
+    atencion.textContent = parteAtencion;
+
+    estado.append(normal, atencion);
+    campoRut.classList.remove('is-invalid');
+  };
+
   const buscar = async (bloque) => {
     const campoRut = bloque.querySelector('.campo-rut');
     const rut = campoRut.value.trim();
@@ -43,8 +62,8 @@ if (formularioPasajeros) {
         });
         let texto = `Pasajero registrado: se cargaron sus datos (${datos.estadias} estadía${datos.estadias === 1 ? '' : 's'} anterior${datos.estadias === 1 ? '' : 'es'}). Puedes actualizarlos.`;
         if (datos.hospedaje_activo) {
-          texto += ` Atención: ya está hospedado en el hospedaje N° ${datos.hospedaje_activo}.`;
-          mostrarEstado(bloque, texto, 'warning');
+          const atencion = ` Atención: ya está hospedado en el hospedaje N° ${datos.hospedaje_activo}.`;
+          mostrarEstadoHospedado(bloque, texto, atencion);
         } else {
           mostrarEstado(bloque, texto, 'success');
         }
