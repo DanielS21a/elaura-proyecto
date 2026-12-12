@@ -327,15 +327,18 @@ def concretar_hospedaje(recepcionista, dias_estadia, asignaciones, rut_responsab
 
 
 # Finaliza un hospedaje activo (check-out) y deja sus habitaciones vacantes.
+# ``usuario`` es quien hace el check-out manual; queda nulo si es automático (RN10).
 @transaction.atomic
-def finalizar_hospedaje(hospedaje_id):
+def finalizar_hospedaje(hospedaje_id, usuario=None):
     hospedaje = Hospedaje.objects.select_for_update().get(pk=hospedaje_id, eliminada=False)
 
     if hospedaje.estado != Hospedaje.Estado.ACTIVA:
         raise ValidationError('Solo se pueden finalizar hospedajes activos.')
 
     hospedaje.estado = Hospedaje.Estado.FINALIZADA
-    hospedaje.save(update_fields=['estado'])
+    hospedaje.finalizada_por = usuario
+    hospedaje.fecha_finalizacion = timezone.now()
+    hospedaje.save(update_fields=['estado', 'finalizada_por', 'fecha_finalizacion'])
 
     Habitacion.objects.filter(detalles__hospedaje=hospedaje).update(
         estado=Habitacion.Disponibilidad.VACANTE

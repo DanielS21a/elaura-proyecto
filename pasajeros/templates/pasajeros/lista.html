@@ -48,7 +48,11 @@
           {% endif %}
         </td>
         <td class="text-center">{{ pasajero.total_estadias }}</td>
-        <td>{{ pasajero.ultima_estadia|date:"d/m/Y"|default:"—" }}</td>
+        <td>
+          {% if pasajero.ultimo_hospedaje %}
+          <a class="text-decoration-none" href="{% url 'hospedaje:detalle' pasajero.ultimo_hospedaje %}">{{ pasajero.ultima_estadia|date:"d/m/Y" }}</a>
+          {% else %}—{% endif %}
+        </td>
         <td>
           {% if pasajero.hospedado %}
           <span class="estado estado-ocupada">Hospedado</span>

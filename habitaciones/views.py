@@ -58,7 +58,7 @@ class HabitacionHistorialView(PersonalRequeridoMixin, DetailView):
         context = super().get_context_data(**kwargs)
         detalles = list(
             self.object.detalles
-            .select_related('hospedaje__responsable__pasajero')
+            .select_related('hospedaje__responsable__pasajero', 'hospedaje__finalizada_por')
             .prefetch_related('pasajeros')
             .order_by('-hospedaje__fecha_ingreso', '-hospedaje__pk')
         )
@@ -131,7 +131,7 @@ class HabitacionUpdateView(GerenteRequeridoMixin, FormView):
     def form_valid(self, form):
         try:
             habitacion = services.modificar_habitacion(
-                self.habitacion.pk, **form.cleaned_data
+                self.habitacion.pk, **form.cleaned_data, usuario=self.request.user
             )
         except services.NumeroDuplicadoError:
             form.add_error('numero', 'Ya existe una habitación con este número.')
@@ -154,7 +154,7 @@ class HabitacionDeleteView(GerenteRequeridoMixin, View):
 
     def post(self, request, pk):
         try:
-            habitacion = services.eliminar_habitacion(pk)
+            habitacion = services.eliminar_habitacion(pk, usuario=request.user)
         except Habitacion.DoesNotExist:
             raise Http404
         except services.HabitacionOcupadaError:

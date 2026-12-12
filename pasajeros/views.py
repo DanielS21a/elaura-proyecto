@@ -1,4 +1,4 @@
-from django.db.models import Count, Exists, Max, OuterRef, Q
+from django.db.models import Count, Exists, Max, OuterRef, Q, Subquery
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.views.generic import DetailView, ListView, TemplateView
@@ -70,12 +70,21 @@ class ListaPasajerosView(PersonalRequeridoMixin, ListView):
             hospedaje__eliminada=False,
             hospedaje__pago__isnull=False,
         )
+        ultimo_hospedaje = (
+            DetalleHospedaje.objects.filter(
+                pasajeros=OuterRef('pk'),
+                hospedaje__eliminada=False,
+            )
+            .order_by('-hospedaje__fecha_ingreso', '-hospedaje__pk')
+            .values('hospedaje__pk')[:1]
+        )
         return (
             Pasajero.objects
             .annotate(
                 total_estadias=Count('detalles__hospedaje', filter=hospedaje_valido, distinct=True),
                 ultima_estadia=Max('detalles__hospedaje__fecha_ingreso', filter=hospedaje_valido),
                 hospedado=Exists(hospedado_ahora),
+                ultimo_hospedaje=Subquery(ultimo_hospedaje),
             )
             .order_by('nombre')
         )
@@ -102,7 +111,7 @@ class DetallePasajeroView(PersonalRequeridoMixin, DetailView):
         pasajero = self.object
         detalles = (
             pasajero.detalles
-            .select_related('hospedaje__responsable__pasajero', 'habitacion')
+            .select_related('hospedaje__responsable__pasajero', 'hospedaje__finalizada_por', 'habitacion')
             .order_by('-hospedaje__fecha_ingreso', '-hospedaje__pk')
         )
 

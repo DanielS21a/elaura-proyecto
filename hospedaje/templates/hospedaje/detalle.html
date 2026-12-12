@@ -102,6 +102,17 @@
   {% else %}
   <p class="text-secondary">Este hospedaje no tiene pago registrado{% if hospedaje.estado == 'ANULADA' %} porque fue anulado{% endif %}.</p>
   {% endif %}
+  {% if hospedaje.estado == 'FINALIZADA' %}
+  <div class="alert alert-secondary py-2 mb-3" role="status">
+    <i class="bi bi-box-arrow-right me-1" aria-hidden="true"></i>
+    Check-out realizado el <strong>{{ hospedaje.fecha_finalizacion|date:"d/m/Y H:i"|default:"sin fecha registrada" }}</strong>
+    {% if hospedaje.finalizada_por %}
+      por <strong>{{ hospedaje.finalizada_por.nombre|default:hospedaje.finalizada_por.username }}</strong>.
+    {% else %}
+      automáticamente por el sistema (Reloj del sistema).
+    {% endif %}
+  </div>
+  {% endif %}
   <div class="d-flex flex-wrap gap-2">
     <a class="btn btn-outline-primary" href="{% url 'pagos:historial' %}">
       <i class="bi bi-receipt me-1" aria-hidden="true"></i>Historial de pagos

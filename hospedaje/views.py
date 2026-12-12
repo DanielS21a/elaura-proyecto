@@ -422,7 +422,7 @@ class DetalleHospedajeView(PersonalRequeridoMixin, DetailView):
     def get_queryset(self):
         return (
             Hospedaje.objects
-            .select_related('responsable__pasajero', 'registrada_por', 'pago')
+            .select_related('responsable__pasajero', 'registrada_por', 'finalizada_por', 'pago')
             .prefetch_related('detalles__habitacion', 'detalles__pasajeros__documento')
         )
 
@@ -440,7 +440,7 @@ class FinalizarHospedajeView(PersonalRequeridoMixin, View):
 
     def post(self, request, pk):
         try:
-            hospedaje = finalizar_hospedaje(pk)
+            hospedaje = finalizar_hospedaje(pk, usuario=request.user)
         except Hospedaje.DoesNotExist:
             raise Http404
         except ValidationError as exc:

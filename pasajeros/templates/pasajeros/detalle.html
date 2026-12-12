@@ -91,6 +91,8 @@
           <th scope="col" class="text-center">Días</th>
           <th scope="col">Rol</th>
           <th scope="col">Estado</th>
+          <th scope="col">Check-out</th>
+          <th scope="col" class="text-end">Hospedaje</th>
         </tr>
       </thead>
       <tbody>
@@ -117,6 +119,19 @@
             {% if fila.estado == 'ACTIVA' %}<span class="badge text-bg-success">Hospedado</span>
             {% elif fila.estado == 'FINALIZADA' %}<span class="badge text-bg-secondary">Finalizado</span>
             {% else %}<span class="badge text-bg-danger">Anulado</span>{% endif %}
+          </td>
+          <td class="small">
+            {% if fila.estado == 'FINALIZADA' %}
+              {{ fila.hospedaje.fecha_finalizacion|date:"d/m/Y H:i"|default:"Sin registro" }}
+              <span class="d-block text-secondary">
+                {% if fila.hospedaje.finalizada_por %}por {{ fila.hospedaje.finalizada_por.nombre|default:fila.hospedaje.finalizada_por.username }}{% else %}automático (Reloj del sistema){% endif %}
+              </span>
+            {% else %}<span class="text-secondary">—</span>{% endif %}
+          </td>
+          <td class="text-end">
+            <a class="btn btn-sm btn-outline-primary" href="{% url 'hospedaje:detalle' fila.hospedaje.pk %}">
+              <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Ver hospedaje<span class="visually-hidden"> N° {{ fila.hospedaje.pk }}</span>
+            </a>
           </td>
         </tr>
         {% endfor %}

@@ -83,6 +83,13 @@ class PasajerosVistasTests(TestCase):
         self.assertEqual(pasajeros[self.luis.rut].total_estadias, 1)  # el anulado no cuenta
         self.assertEqual(pasajeros[self.sin_estadias.rut].total_estadias, 0)
 
+    def test_lista_enlaza_al_ultimo_hospedaje(self):
+        self.client.force_login(self.recepcionista)
+        respuesta = self.client.get(self.url_lista)
+        self.assertContains(
+            respuesta, reverse('hospedaje:detalle', args=[self.pagado.pk])
+        )
+
     def test_detalle_muestra_historial_del_pasajero(self):
         self.client.force_login(self.recepcionista)
         respuesta = self.client.get(reverse('pasajeros:detalle', args=[self.luis.rut]))
@@ -92,7 +99,23 @@ class PasajerosVistasTests(TestCase):
         self.assertEqual(respuesta.context['veces_responsable'], 0)
         self.assertContains(respuesta, 'Acompañante de Ana Pérez')
 
+    def test_detalle_historial_enlaza_a_cada_hospedaje(self):
+        self.client.force_login(self.recepcionista)
+        respuesta = self.client.get(self.url_detalle_ana)
+        self.assertContains(
+            respuesta, reverse('hospedaje:detalle', args=[self.pagado.pk])
+        )
+        self.assertContains(respuesta, 'Ver hospedaje')
+
     def test_detalle_de_rut_inexistente_responde_404(self):
         self.client.force_login(self.recepcionista)
         respuesta = self.client.get(reverse('pasajeros:detalle', args=['99999999-9']))
         self.assertEqual(respuesta.status_code, 404)
+
+    def test_detalle_muestra_quien_hizo_el_checkout(self):
+        from hospedaje.services import finalizar_hospedaje
+
+        finalizar_hospedaje(self.pagado.pk, usuario=self.recepcionista)
+        self.client.force_login(self.recepcionista)
+        respuesta = self.client.get(self.url_detalle_ana)
+        self.assertContains(respuesta, 'por Recepción')

@@ -295,6 +295,20 @@ class FinalizarHospedajeTests(TestCase):
         respuesta = self.client.post(url, follow=True)
         self.assertContains(respuesta, 'Solo se pueden finalizar hospedajes activos.')
 
+    def test_checkout_manual_registra_usuario_y_fecha(self):
+        self.client.post(reverse('hospedaje:finalizar', args=[self.hospedaje.pk]))
+        self.hospedaje.refresh_from_db()
+        self.assertEqual(self.hospedaje.finalizada_por, self.recepcionista)
+        self.assertIsNotNone(self.hospedaje.fecha_finalizacion)
+
+    def test_detalle_muestra_quien_hizo_el_checkout(self):
+        self.client.post(reverse('hospedaje:finalizar', args=[self.hospedaje.pk]))
+        respuesta = self.client.get(
+            reverse('hospedaje:detalle', args=[self.hospedaje.pk])
+        )
+        self.assertContains(respuesta, 'Check-out realizado')
+        self.assertContains(respuesta, 'Recepción')
+
     def test_sin_sesion_redirige_a_login(self):
         self.client.logout()
         respuesta = self.client.post(reverse('hospedaje:finalizar', args=[self.hospedaje.pk]))
@@ -347,6 +361,18 @@ class CheckoutAutomaticoTests(TestCase):
         call_command('ejecutar_checkout', stdout=salida)
         self.assertIn(f'N° {self.hospedaje.pk}', salida.getvalue())
         self.assertFinalizado(True)
+
+    def test_checkout_automatico_no_asocia_usuario_y_lo_indica(self):
+        self.vencer_estadia()
+        ejecutar_checkout()
+        self.hospedaje.refresh_from_db()
+        self.assertIsNone(self.hospedaje.finalizada_por)
+        self.assertIsNotNone(self.hospedaje.fecha_finalizacion)
+        respuesta = self.client.get(
+            reverse('hospedaje:detalle', args=[self.hospedaje.pk])
+        )
+        self.assertContains(respuesta, 'automáticamente por el sistema')
+        self.assertContains(respuesta, 'Reloj del sistema')
 
     def test_navegar_con_sesion_hace_el_checkout_pendiente(self):
         self.vencer_estadia()

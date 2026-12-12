@@ -1,5 +1,6 @@
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Exists, Max, OuterRef, Q
+from django.utils import timezone
 
 from .models import Habitacion
 
@@ -35,6 +36,7 @@ def listar_habitaciones_eliminadas():
     )
     return (
         Habitacion.objects.filter(eliminada=True)
+        .select_related('eliminada_por', 'editada_por')
         .annotate(
             total_hospedajes=Count('detalles', filter=validos),
             ultima_salida=Max('detalles__hospedaje__fecha_salida', filter=validos),
@@ -63,7 +65,7 @@ def registrar_habitacion(gerente, numero, capacidad, orientacion):
         raise
 
 
-def modificar_habitacion(pk, numero, capacidad, orientacion):
+def modificar_habitacion(pk, numero, capacidad, orientacion, usuario=None):
     """Actualiza los datos de una habitación no eliminada (RF02).
 
     Una habitación ocupada no se puede modificar: sus pasajeros se asignaron
@@ -81,7 +83,11 @@ def modificar_habitacion(pk, numero, capacidad, orientacion):
             habitacion.numero = numero
             habitacion.capacidad = capacidad
             habitacion.orientacion = orientacion
-            habitacion.save(update_fields=['numero', 'capacidad', 'orientacion'])
+            habitacion.editada_por = usuario
+            habitacion.fecha_modificacion = timezone.now()
+            habitacion.save(update_fields=[
+                'numero', 'capacidad', 'orientacion', 'editada_por', 'fecha_modificacion',
+            ])
             return habitacion
     except IntegrityError as exc:
         if numero_en_uso(numero, excluir_pk=pk):
@@ -89,7 +95,7 @@ def modificar_habitacion(pk, numero, capacidad, orientacion):
         raise
 
 
-def eliminar_habitacion(pk):
+def eliminar_habitacion(pk, usuario=None):
     """Marca la habitación como eliminada para conservar su historial (RF03, RN12).
 
     Una habitación ocupada no se puede eliminar.
@@ -99,7 +105,9 @@ def eliminar_habitacion(pk):
         if not habitacion.esta_vacante():
             raise HabitacionOcupadaError
         habitacion.eliminada = True
-        habitacion.save(update_fields=['eliminada'])
+        habitacion.eliminada_por = usuario
+        habitacion.fecha_eliminacion = timezone.now()
+        habitacion.save(update_fields=['eliminada', 'eliminada_por', 'fecha_eliminacion'])
         return habitacion
 
 
@@ -114,7 +122,9 @@ def restaurar_habitacion(pk):
             if numero_en_uso(habitacion.numero):
                 raise NumeroDuplicadoError
             habitacion.eliminada = False
-            habitacion.save(update_fields=['eliminada'])
+            habitacion.eliminada_por = None
+            habitacion.fecha_eliminacion = None
+            habitacion.save(update_fields=['eliminada', 'eliminada_por', 'fecha_eliminacion'])
             return habitacion
     except IntegrityError as exc:
         # Otra operación registró el mismo número mientras se restauraba.

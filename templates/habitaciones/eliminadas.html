@@ -32,6 +32,8 @@
         <th scope="col" class="text-center">Capacidad</th>
         <th scope="col" class="text-center">Hospedajes</th>
         <th scope="col">Última salida</th>
+        <th scope="col">Eliminación</th>
+        <th scope="col">Editado por</th>
         <th scope="col" class="text-end">Acciones</th>
       </tr>
     </thead>
@@ -44,6 +46,18 @@
         <td class="text-center">{{ habitacion.capacidad }}</td>
         <td class="text-center">{{ habitacion.total_hospedajes }}</td>
         <td>{% if habitacion.ultima_salida %}{{ habitacion.ultima_salida|date:"d/m/Y" }}{% else %}<span class="text-secondary small">Sin hospedajes</span>{% endif %}</td>
+        <td class="small">
+          {% if habitacion.fecha_eliminacion %}
+            {{ habitacion.fecha_eliminacion|date:"d/m/Y H:i" }}
+            <span class="d-block text-secondary">por {{ habitacion.eliminada_por.nombre|default:habitacion.eliminada_por.username|default:"—" }}</span>
+          {% else %}<span class="text-secondary">—</span>{% endif %}
+        </td>
+        <td class="small">
+          {% if habitacion.editada_por %}
+            {{ habitacion.editada_por.nombre|default:habitacion.editada_por.username }}
+            {% if habitacion.fecha_modificacion %}<span class="d-block text-secondary">{{ habitacion.fecha_modificacion|date:"d/m/Y H:i" }}</span>{% endif %}
+          {% else %}<span class="text-secondary">—</span>{% endif %}
+        </td>
         <td class="text-end">
           <a class="btn btn-sm btn-outline-secondary" href="{% url 'habitaciones:historial' habitacion.pk %}"><i class="bi bi-clock-history" aria-hidden="true"></i> Historial<span class="visually-hidden"> de la habitación {{ habitacion.numero|stringformat:'d' }}</span></a>
           {% if user.es_gerente %}

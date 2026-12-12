@@ -30,6 +30,24 @@ class Habitacion(models.Model):
         default=Disponibilidad.VACANTE,
     )
     eliminada = models.BooleanField('eliminada', default=False)
+    eliminada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name='habitaciones_eliminadas',
+        verbose_name='eliminada por',
+    )
+    fecha_eliminacion = models.DateTimeField('fecha de eliminación', null=True, blank=True)
+    editada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name='habitaciones_editadas',
+        verbose_name='editada por',
+    )
+    fecha_modificacion = models.DateTimeField('última modificación', null=True, blank=True)
     registrada_por = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,

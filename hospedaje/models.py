@@ -18,6 +18,15 @@ class Hospedaje(models.Model):
     eliminada = models.BooleanField(default=False)
     responsable = models.ForeignKey("pasajeros.Responsable", on_delete=models.PROTECT, related_name="hospedajes")
     registrada_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="hospedajes")
+    finalizada_por = models.ForeignKey(                      # nulo si el check-out fue automático
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="hospedajes_finalizados",
+        verbose_name="finalizada por",
+    )
+    fecha_finalizacion = models.DateTimeField(null=True, blank=True)  # cuándo se hizo el check-out
     pago = models.OneToOneField(                               # nulo hasta que se paga (equivale a "con check-in")
         "pagos.Pago", null=True, blank=True, on_delete=models.PROTECT, related_name="hospedaje"
     )

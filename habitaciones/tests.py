@@ -223,6 +223,25 @@ class HabitacionTests(TestCase):
         self.assertTrue(habitacion.eliminada)
         self.assertEqual(list(respuesta.context['habitaciones']), [])
 
+    def test_eliminar_registra_fecha_y_usuario(self):
+        habitacion = self.crear()
+        self.client.force_login(self.gerente)
+        self.client.post(reverse('habitaciones:eliminar', args=[habitacion.pk]))
+        habitacion.refresh_from_db()
+        self.assertEqual(habitacion.eliminada_por, self.gerente)
+        self.assertIsNotNone(habitacion.fecha_eliminacion)
+
+    def test_modificar_registra_quien_edito(self):
+        habitacion = self.crear()
+        self.client.force_login(self.gerente)
+        self.client.post(
+            reverse('habitaciones:editar', args=[habitacion.pk]),
+            {**self.datos, 'capacidad': 3},
+        )
+        habitacion.refresh_from_db()
+        self.assertEqual(habitacion.editada_por, self.gerente)
+        self.assertIsNotNone(habitacion.fecha_modificacion)
+
     def test_eliminar_solo_acepta_post(self):
         habitacion = self.crear()
         self.client.force_login(self.gerente)
@@ -326,6 +345,28 @@ class HabitacionTests(TestCase):
         self.assertContains(
             self.client.get(reverse('habitaciones:eliminadas')), f'#{habitacion.pk}'
         )
+
+    def test_eliminadas_muestra_fecha_y_trazabilidad(self):
+        habitacion = self.crear()
+        self.client.force_login(self.gerente)
+        self.client.post(reverse('habitaciones:eliminar', args=[habitacion.pk]))
+        respuesta = self.client.get(reverse('habitaciones:eliminadas'))
+        habitacion.refresh_from_db()
+        self.assertContains(
+            respuesta, habitacion.fecha_eliminacion.strftime('%d/%m/%Y')
+        )
+        self.assertContains(respuesta, 'Gerente')
+        self.assertNotContains(respuesta, 'Sin registro')
+
+    def test_restaurar_limpia_la_trazabilidad_de_eliminacion(self):
+        habitacion = self.crear()
+        self.client.force_login(self.gerente)
+        self.client.post(reverse('habitaciones:eliminar', args=[habitacion.pk]))
+        self.client.post(reverse('habitaciones:restaurar', args=[habitacion.pk]))
+        habitacion.refresh_from_db()
+        self.assertFalse(habitacion.eliminada)
+        self.assertIsNone(habitacion.eliminada_por)
+        self.assertIsNone(habitacion.fecha_eliminacion)
 
     def test_lista_muestra_acciones_solo_al_gerente(self):
         habitacion = self.crear()
@@ -454,6 +495,15 @@ class HistorialHabitacionTests(TestCase):
     def test_muestra_el_id_interno(self):
         self.client.force_login(self.recepcionista)
         self.assertContains(self.client.get(self.url), f'#{self.habitacion.pk}')
+
+    def test_muestra_el_checkout_con_usuario(self):
+        from hospedaje.services import finalizar_hospedaje
+
+        finalizar_hospedaje(self.activo.pk, usuario=self.recepcionista)
+        self.client.force_login(self.recepcionista)
+        respuesta = self.client.get(self.url)
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, 'por Recepción')
 
     def test_inexistente_responde_404(self):
         self.client.force_login(self.recepcionista)
