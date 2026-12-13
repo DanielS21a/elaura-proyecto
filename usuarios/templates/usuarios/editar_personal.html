@@ -31,6 +31,18 @@
                required>
         {% for error in form.nombre.errors %}<div class="invalid-feedback d-block" id="{{ form.nombre.id_for_label }}_error">{{ error }}</div>{% endfor %}
       </div>
+      <div class="col-12">
+        <label class="form-label" for="{{ form.email.id_for_label }}">{{ form.email.label }}</label>
+        <input type="email"
+               class="form-control{% if form.email.errors %} is-invalid{% endif %}"
+               id="{{ form.email.id_for_label }}"
+               name="{{ form.email.html_name }}"
+               value="{{ form.email.value|default_if_none:'' }}"
+               maxlength="254"
+               autocomplete="email">
+        {% for error in form.email.errors %}<div class="invalid-feedback d-block" id="{{ form.email.id_for_label }}_error">{{ error }}</div>{% endfor %}
+        <div class="form-text">Opcional.</div>
+      </div>
       <div class="col-sm-6">
         <label class="form-label" for="{{ form.username.id_for_label }}">{{ form.username.label }}</label>
         <input type="text"

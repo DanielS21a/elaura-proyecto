@@ -1,0 +1,30 @@
+<dl class="row mb-0">
+  <dt class="col-sm-4">Nombre completo</dt>
+  <dd class="col-sm-8">{{ usuario.nombre|default:"—" }}</dd>
+
+  <dt class="col-sm-4">Nombre de usuario</dt>
+  <dd class="col-sm-8">{{ usuario.username }}</dd>
+
+  <dt class="col-sm-4">Rol</dt>
+  <dd class="col-sm-8">{{ usuario.get_rol_display }}</dd>
+
+  <dt class="col-sm-4">Correo electrónico</dt>
+  <dd class="col-sm-8">{{ usuario.email|default:"—" }}</dd>
+
+  <dt class="col-sm-4">Estado</dt>
+  <dd class="col-sm-8">
+    {% if usuario.is_active %}
+    <span class="badge text-bg-success">Activa</span>
+    {% else %}
+    <span class="badge text-bg-secondary">Inactiva</span>
+    {% endif %}
+  </dd>
+
+  <dt class="col-sm-4">Último acceso</dt>
+  <dd class="col-sm-8">
+    {% if usuario.last_login %}{{ usuario.last_login|date:"d/m/Y H:i" }}{% else %}—{% endif %}
+  </dd>
+
+  <dt class="col-sm-4">Miembro desde</dt>
+  <dd class="col-sm-8">{{ usuario.date_joined|date:"d/m/Y" }}</dd>
+</dl>

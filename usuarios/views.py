@@ -1,17 +1,18 @@
 from django.conf import settings
 from django.contrib import messages
+from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.views import LoginView, LogoutView
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.utils import timezone
 from django.views import View
-from django.views.generic import FormView, ListView, UpdateView
+from django.views.generic import DetailView, FormView, ListView, TemplateView, UpdateView
 
 from axes.models import AccessAttempt
 from axes.utils import reset as axes_reset
 
-from .forms import EditarPersonalForm, RegistrarPersonalForm
-from .mixins import GerenteRequeridoMixin
+from .forms import EditarPersonalForm, MiCuentaForm, RegistrarPersonalForm
+from .mixins import GerenteRequeridoMixin, PersonalRequeridoMixin
 from .models import Usuario
 
 
@@ -61,6 +62,32 @@ class UsuarioLogoutView(LogoutView):
     next_page = reverse_lazy('login')
 
 
+class MiCuentaView(PersonalRequeridoMixin, TemplateView):
+    """Resumen de los datos del usuario con sesión iniciada."""
+
+    template_name = 'usuarios/mi_cuenta.html'
+
+
+class EditarMiCuentaView(GerenteRequeridoMixin, UpdateView):
+    """Permite al gerente editar sus propios datos y contraseña."""
+
+    model = Usuario
+    form_class = MiCuentaForm
+    template_name = 'usuarios/editar_mi_cuenta.html'
+    success_url = reverse_lazy('mi_cuenta')
+
+    def get_object(self, queryset=None):
+        return self.request.user
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        if form.cleaned_data.get('password'):
+            # Sin esto, cambiar la contraseña invalidaría la sesión actual.
+            update_session_auth_hash(self.request, self.object)
+        messages.success(self.request, 'Tu cuenta fue actualizada correctamente.')
+        return response
+
+
 class RegistrarPersonalView(GerenteRequeridoMixin, FormView):
     template_name = 'usuarios/registrar_personal.html'
     form_class = RegistrarPersonalForm
@@ -80,7 +107,7 @@ class ListaUsuariosView(GerenteRequeridoMixin, ListView):
     context_object_name = 'usuarios'
 
     def get_queryset(self):
-        return Usuario.objects.filter(is_active=True).order_by('rol', 'nombre')
+        return Usuario.objects.all().order_by('-is_active', 'rol', 'nombre')
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -88,6 +115,21 @@ class ListaUsuariosView(GerenteRequeridoMixin, ListView):
             rol=Usuario.Rol.GERENTE, is_active=True
         ).count()
         context['bloqueados'] = usuarios_bloqueados()
+        return context
+
+
+class PerfilUsuarioView(GerenteRequeridoMixin, DetailView):
+    """Perfil de cualquier usuario, incluido uno inactivo, para el gerente."""
+
+    model = Usuario
+    template_name = 'usuarios/perfil.html'
+    context_object_name = 'usuario'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['total_gerentes'] = Usuario.objects.filter(
+            rol=Usuario.Rol.GERENTE, is_active=True
+        ).count()
         return context
 
 
@@ -127,6 +169,25 @@ class EliminarPersonalView(GerenteRequeridoMixin, View):
             request,
             f'Usuario "{usuario.username}" eliminado correctamente.',
         )
+        return redirect('lista_usuarios')
+
+
+class RestaurarPersonalView(GerenteRequeridoMixin, View):
+    """Reactiva una cuenta que fue eliminada lógicamente."""
+
+    http_method_names = ['post']
+
+    def post(self, request, pk):
+        usuario = get_object_or_404(Usuario, pk=pk)
+        if usuario.is_active:
+            messages.info(request, f'La cuenta de "{usuario.username}" ya está activa.')
+        else:
+            usuario.is_active = True
+            usuario.save(update_fields=['is_active'])
+            messages.success(
+                request,
+                f'Cuenta de "{usuario.username}" restaurada correctamente.',
+            )
         return redirect('lista_usuarios')
 
 

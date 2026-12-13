@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+{% block titulo %}Mi cuenta{% endblock %}
+{% block contenido %}
+<nav aria-label="Ruta de navegación">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'inicio' %}">Inicio</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Mi cuenta</li>
+  </ol>
+</nav>
+
+<div class="row g-4">
+  <div class="col-lg-4">
+    <section class="panel h-100 text-center" aria-labelledby="titulo-cuenta">
+      <i class="bi bi-person-circle display-4 text-secondary" aria-hidden="true"></i>
+      <h1 id="titulo-cuenta" class="h3 mt-3 mb-1">{{ user.nombre|default:user.username }}</h1>
+      <p class="text-secondary mb-3">{{ user.username }}</p>
+      {% if user.es_gerente %}
+      <span class="badge text-bg-primary">{{ user.get_rol_display }}</span>
+      {% else %}
+      <span class="badge text-bg-secondary">{{ user.get_rol_display }}</span>
+      {% endif %}
+      {% if user.is_active %}
+      <span class="badge text-bg-success">Activa</span>
+      {% else %}
+      <span class="badge text-bg-secondary">Inactiva</span>
+      {% endif %}
+    </section>
+  </div>
+
+  <div class="col-lg-8">
+    <section class="panel h-100" aria-labelledby="titulo-datos">
+      <h2 id="titulo-datos" class="titulo-seccion h4 mb-3">Datos de la cuenta</h2>
+      {% include 'usuarios/_datos_cuenta.html' with usuario=user %}
+
+      <div class="d-flex flex-wrap align-items-center gap-2 mt-4 pt-4 border-top">
+        {% if user.es_gerente %}
+        <a class="btn btn-primary" href="{% url 'editar_mi_cuenta' %}">
+          <i class="bi bi-pencil" aria-hidden="true"></i> Editar mi cuenta
+        </a>
+        {% endif %}
+        <form method="post" action="{% url 'logout' %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-outline-danger">
+            <i class="bi bi-box-arrow-right" aria-hidden="true"></i> Cerrar sesión
+          </button>
+        </form>
+        <a class="btn btn-link ms-sm-auto" href="{% url 'inicio' %}">Volver al inicio</a>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}
