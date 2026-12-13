@@ -13,9 +13,10 @@ from pagos.models import Pago
 from pasajeros.models import Pasajero, Responsable
 from usuarios.models import Usuario
 
+from .forms import SolicitudHospedajeForm
 from .middleware import CLAVE_CACHE
 from .models import Hospedaje
-from .services import concretar_hospedaje, ejecutar_checkout
+from .services import concretar_hospedaje, ejecutar_checkout, validar_solicitud
 from .views import SESION_SOLICITUD
 
 
@@ -453,3 +454,35 @@ class WebpayDebitoTests(TestCase):
         self.assertRedirects(respuesta, reverse('hospedaje:pago'))
         self.assertContains(respuesta, 'pago en Webpay fue anulado')
         self.assertFalse(Hospedaje.objects.exists())
+
+
+class LimiteDiasEstadiaTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.gerente = Usuario.objects.create_user('gerente_limite', nombre='Gerente', rol=Usuario.Rol.GERENTE)
+        cls.habitacion = Habitacion.objects.create(
+            numero=301, capacidad=2, orientacion='MAR', registrada_por=cls.gerente
+        )
+
+    def solicitud(self, dias):
+        return {
+            'dias_estadia': dias,
+            'asignaciones': [{
+                'habitacion_id': self.habitacion.pk,
+                'pasajeros': [{'rut': '11.111.111-1', 'nombre': 'Ana Perez'}],
+            }],
+            'rut_responsable': '11.111.111-1',
+        }
+
+    def test_formulario_acepta_hasta_30_dias(self):
+        form = SolicitudHospedajeForm(data={'cantidad_pasajeros': 1, 'dias_estadia': 30})
+        self.assertTrue(form.is_valid())
+
+    def test_formulario_rechaza_mas_de_30_dias(self):
+        form = SolicitudHospedajeForm(data={'cantidad_pasajeros': 1, 'dias_estadia': 31})
+        self.assertFalse(form.is_valid())
+        self.assertIn('dias_estadia', form.errors)
+
+    def test_servicio_rechaza_mas_de_30_dias(self):
+        with self.assertRaisesMessage(ValidationError, 'no pueden superar 30'):
+            validar_solicitud(**self.solicitud(31))

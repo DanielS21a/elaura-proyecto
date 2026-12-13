@@ -57,6 +57,9 @@ INSTALLED_APPS = [
 # Tarifa por pasajero y día (CLP, entero)
 TARIFA_POR_PASAJERO_DIA = 20000
 
+# Límite de días que se puede registrar en un hospedaje (evita estadías indefinidas).
+MAX_DIAS_ESTADIA = 30
+
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',

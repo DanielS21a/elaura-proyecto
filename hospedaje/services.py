@@ -124,6 +124,10 @@ LARGO_MAXIMO_TELEFONO = 20
 def _normalizar_solicitud(dias_estadia, asignaciones, rut_responsable):
     if dias_estadia < 1:
         raise ValidationError('Los días de estadía deben ser al menos 1.')
+    if dias_estadia > settings.MAX_DIAS_ESTADIA:
+        raise ValidationError(
+            f'Los días de estadía no pueden superar {settings.MAX_DIAS_ESTADIA}.'
+        )
 
     if not asignaciones:
         raise ValidationError('Debe asignar al menos una habitación.')

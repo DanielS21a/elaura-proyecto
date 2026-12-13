@@ -45,6 +45,9 @@
           {% for err in form.dias_estadia.errors %}
             <div class="invalid-feedback d-block">{{ err }}</div>
           {% endfor %}
+          {% if form.dias_estadia.help_text %}
+            <div class="form-text">{{ form.dias_estadia.help_text }}</div>
+          {% endif %}
         </div>
       </div>
 

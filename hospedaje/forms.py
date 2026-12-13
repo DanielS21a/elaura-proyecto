@@ -1,4 +1,5 @@
 from django import forms
+from django.conf import settings
 
 from .services import normalizar_y_validar_rut
 
@@ -20,12 +21,15 @@ class SolicitudHospedajeForm(forms.Form):
     dias_estadia = forms.IntegerField(
         label='Días de estadía',
         min_value=1,
+        max_value=settings.MAX_DIAS_ESTADIA,
+        help_text='Máximo %d días.' % settings.MAX_DIAS_ESTADIA,
         widget=forms.NumberInput(
             attrs={
                 'class': 'form-control form-control-lg',
                 'placeholder': 'Ej.: 3',
                 'inputmode': 'numeric',
                 'min': 1,
+                'max': settings.MAX_DIAS_ESTADIA,
             }
         ),
     )

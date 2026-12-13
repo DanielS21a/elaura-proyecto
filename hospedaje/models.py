@@ -1,5 +1,5 @@
 from django.conf import settings
-from django.core.validators import MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import F, Q
 
@@ -12,7 +12,9 @@ class Hospedaje(models.Model):
 
     fecha_ingreso = models.DateTimeField()
     fecha_salida = models.DateTimeField()
-    dias_estadia = models.PositiveSmallIntegerField(validators=[MinValueValidator(1)])
+    dias_estadia = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(settings.MAX_DIAS_ESTADIA)]
+    )
     costo_total = models.PositiveIntegerField(default=0)
     estado = models.CharField(max_length=10, choices=Estado.choices, default=Estado.ACTIVA)
     eliminada = models.BooleanField(default=False)
@@ -34,6 +36,10 @@ class Hospedaje(models.Model):
     class Meta:
         constraints = [
             models.CheckConstraint(condition=Q(dias_estadia__gte=1), name="hospedaje_dias_min"),
+            models.CheckConstraint(
+                condition=Q(dias_estadia__lte=settings.MAX_DIAS_ESTADIA),
+                name="hospedaje_dias_max",
+            ),
             models.CheckConstraint(condition=Q(fecha_salida__gt=F("fecha_ingreso")), name="hospedaje_fechas_validas"),
             models.CheckConstraint(condition=Q(eliminada=False) | Q(estado="ANULADA"), name="hospedaje_eliminada_es_anulada"),
         ]
