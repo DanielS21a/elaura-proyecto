@@ -231,6 +231,17 @@ class GestionCuentasTests(TestCase):
         cls.inactivo.is_active = False
         cls.inactivo.save(update_fields=['is_active'])
 
+    def test_lista_se_accede_desde_la_raiz_de_usuarios(self):
+        self.client.force_login(self.gerente)
+        self.assertEqual(reverse('lista_usuarios'), '/usuarios/')
+        respuesta = self.client.get(reverse('lista_usuarios'))
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertTemplateUsed(respuesta, 'usuarios/lista.html')
+
+    def test_ruta_antigua_usuarios_usuarios_ya_no_existe(self):
+        self.client.force_login(self.gerente)
+        self.assertEqual(self.client.get('/usuarios/usuarios/').status_code, 404)
+
     def test_lista_muestra_estado_y_accion_restaurar(self):
         self.client.force_login(self.gerente)
         respuesta = self.client.get(reverse('lista_usuarios'))
